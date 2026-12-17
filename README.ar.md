@@ -1,10 +1,12 @@
 # مراجعة مستوى الخدمة
 
-[جرّب التطبيق](https://swonyu.github.io/sla-review/) · [نتيجة الربع الثاني](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [اكتشف التذكرة الناقصة](https://swonyu.github.io/sla-review/verify.html#source) · [جرّب قاعدة](https://swonyu.github.io/sla-review/#policy/2026-05) · [افحص ملفًا](https://swonyu.github.io/sla-review/verify.html) · [English](README.md) · [طريقة الحساب](src/server/database.ts#L34-L62)
+[جرّب التطبيق](https://swonyu.github.io/sla-review/) · [نتيجة الربع الثاني](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [اكتشف التذكرة الناقصة](https://swonyu.github.io/sla-review/verify.html#source) · [جرّب قاعدة](https://swonyu.github.io/sla-review/#policy/2026-05) · [افحص ملفًا](https://swonyu.github.io/sla-review/verify.html) · [English](README.md) · [طريقة الحساب](src/server/database.ts#L34-L64)
 
 **هل حقق الفريق مستهدف يونيو البالغ 90%؟** بحسب التقرير، حُلّت 85 تذكرة من أصل 100 ضمن المهلة. لكن اتفاقية مستوى الخدمة تستثني ثماني تذاكر ملغاة. يبقى عدد التذاكر التي حُلّت ضمن المهلة 85، ويتغيّر إجمالي التذاكر المشمولة إلى 92. بذلك تصبح النسبة 92.4% ويتحقق المستهدف.
 
 [![مقارنة نسبة التقرير بنسبة الالتزام بالاتفاقية مع سجل التذاكر وحالة كل تذكرة](docs/overview-ar.png)](https://swonyu.github.io/sla-review/)
+
+[قياس أداء GraphQL](docs/performance.md)
 
 ## راجع النتيجة بنفسك
 
@@ -67,6 +69,10 @@ npm start
 ```
 
 افتح [التطبيق المحلي](http://127.0.0.1:4173). لا تحتاج إلى حساب أو مفتاح خدمة أو تثبيت قاعدة بيانات منفصلة.
+
+## هل يبطّئ الأرشيف تقرير يونيو؟
+
+يبقى عدد تذاكر يونيو 100 حتى لو أضفنا سجلات عشر سنوات. في [اختبار محلي](docs/performance.md) شمل 120,148 تذكرة تجريبية، انخفض وسيط زمن استعلام GraphQL من 200.4 إلى 44.6 مللي ثانية بعد حساب المجاميع مرة واحدة وفهرسة وقت الإغلاق. تطابقت النتائج في النسختين. شغّل `node scripts/read-samples.mjs` لمراجعة القياسات، أو `npm run benchmark` بعد التثبيت للقياس على جهازك.
 
 ## هل بقيت المراجعة بعد الاستعادة؟
 

@@ -1,10 +1,12 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L64) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
+
+[Reproduce a GraphQL timing comparison](docs/performance.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
 
 ## Investigate the result
 
@@ -99,6 +101,10 @@ node scripts/verify.mjs july-evidence.json
 
 The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the deadline by a millisecond. In a copy of the input, change its closing time from `10:30:00.001Z` to `10:30:00.000Z` and run the two commands again with that copy. The result becomes 10 of 10. [Input format and validation](docs/engineering.md#input-contract)
 
+## What changes as the archive grows?
+
+June has the same 100 tickets with or without ten years of older closures. In a [local benchmark](docs/performance.md) with 120,148 synthetic tickets, sharing one SQL aggregation and indexing the closing time reduced the median combined GraphQL read from **200.4 ms to 44.6 ms**. Both versions returned the same data. Run `node scripts/read-samples.mjs` to recalculate the table or `npm run benchmark` after installation to measure your own machine.
+
 ## Inspect the implementation
 
 | Question | Code | Check |
@@ -106,9 +112,9 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
 | Could two different files produce the same rate? | [Match by ticket ID](scripts/compare.mjs) | [Swapped IDs](tests/evidence/compare.test.mjs) · [Browser comparison](tests/browser/source.spec.ts) |
-| What if two reviewers save at once? | [Revision check](src/server/database.ts#L163-L200) | [Competing requests](tests/server/app.test.ts) |
-| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L163-L200) | [Rollback and retry](tests/server/followUp.test.ts) |
-| What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |
+| What if two reviewers save at once? | [Revision check](src/server/database.ts#L185-L222) | [Competing requests](tests/server/app.test.ts) |
+| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L185-L222) | [Rollback and retry](tests/server/followUp.test.ts) |
+| What if a second server opens the same data? | [Directory lock](src/server/app.ts#L88-L110) | [Process and alias test](tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](src/demo/browser.ts) | [Browser journeys](tests/browser/review.spec.ts) |
 

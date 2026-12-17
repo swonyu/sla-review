@@ -1,14 +1,15 @@
 // summaries has one row per observed Riyadh month, including cancellations-only months.
 export const quarterSchema = `
-  CREATE OR REPLACE VIEW quarters AS
+  CREATE OR REPLACE VIEW quarter_totals AS
   WITH totals AS (
     SELECT to_char((period || '-01')::date, 'YYYY-"Q"Q') AS quarter,
            array_agg(period ORDER BY period) AS periods,
+           json_agg(month_row ORDER BY period DESC) AS months,
            sum(total)::int AS total, sum("onTime")::int AS on_time,
            sum(late)::int AS late, sum(cancelled)::int AS cancelled, sum(eligible)::int AS eligible,
            CASE WHEN count("targetPct") = 3 AND min("targetPct") = max("targetPct")
                      AND min("targetPct") BETWEEN 1 AND 100 THEN min("targetPct") END AS target
-    FROM summaries
+    FROM summaries AS month_row
     GROUP BY 1
   ), gaps AS (
     SELECT *, CASE WHEN target IS NOT NULL AND eligible > 0
@@ -30,6 +31,14 @@ export const quarterSchema = `
          round(100.0 * (on_time + recovered) / nullif(eligible, 0), 1)::float8 AS "recoveredPct",
          round(100.0 * (on_time + additional) / (eligible + additional), 1)::float8 AS "additionalPct",
          CASE WHEN gap IS NOT NULL
-              THEN round(100.0 * (on_time + 1) / (eligible + 1), 1)::float8 END AS "oneAddedPct"
+              THEN round(100.0 * (on_time + 1) / (eligible + 1), 1)::float8 END AS "oneAddedPct",
+         months
   FROM scenarios;
+
+  -- Keep the original public view shape so an earlier binary can reopen the same files.
+  CREATE OR REPLACE VIEW quarters AS
+  SELECT quarter, periods, total, "onTime", late, cancelled, eligible,
+         "adjustedPct", "targetPct", "meetsTarget", "recoveredNeeded", "additionalNeeded",
+         "recoveredPct", "additionalPct", "oneAddedPct"
+  FROM quarter_totals;
 `;

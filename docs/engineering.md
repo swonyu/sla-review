@@ -14,7 +14,7 @@ A ticket belongs to its closing month in `Asia/Riyadh`. An opening on 31 May wit
 | May | 30 | 6 | 4 | 40 | 36 | 75.0% | 83.3% | Missed |
 | April | 0 | 0 | 8 | 8 | 0 | No rate | No rate | No decision |
 
-The [SQL views](../src/server/database.ts#L34-L62) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
+The [SQL views](../src/server/database.ts#L34-L64) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
 
 The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 tickets. That displays as 90.0% at one decimal place. The underlying result is below 90%, so the target was missed.
 
@@ -42,10 +42,16 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 
 1. The [React client](../src/client/api.ts) requests the period list, quarters, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
-3. [Review submission](../src/server/database.ts#L163-L200) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
+3. [Review submission](../src/server/database.ts#L185-L222) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
+
+### One aggregate read per report
+
+The [reader](../src/server/database.ts#L133-L183) holds one pending query per read transaction. The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
+
+[Measure the combined query](performance.md)
 
 ## Printed monthly brief
 

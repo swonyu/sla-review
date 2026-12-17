@@ -44,21 +44,26 @@ const schema = `
 
   CREATE OR REPLACE VIEW summaries AS
   WITH counts AS (
-    SELECT period, count(*)::int AS total,
+    SELECT date_trunc('month', closed_at AT TIME ZONE 'Asia/Riyadh') AS month,
+           count(*)::int AS total,
            (count(*) FILTER (WHERE outcome = 'on_time'))::int AS on_time,
-           (count(*) FILTER (WHERE outcome = 'late'))::int AS late,
-           (count(*) FILTER (WHERE outcome <> 'cancelled'))::int AS eligible,
+           (count(*) FILTER (WHERE NOT cancelled))::int AS eligible,
            90 AS target
     FROM outcomes
-    GROUP BY period
+    GROUP BY month
+  ), months AS (
+    SELECT to_char(month, 'YYYY-MM') AS period, * FROM counts
   )
-  SELECT period, total, on_time AS "onTime", late, total - eligible AS cancelled, eligible,
+  SELECT period, total, on_time AS "onTime", eligible - on_time AS late,
+         total - eligible AS cancelled, eligible,
          target AS "targetPct",
          CASE WHEN eligible > 0 THEN round(100.0 * on_time / total, 1)::float8 END AS "reportedPct",
          round(100.0 * on_time / nullif(eligible, 0), 1)::float8 AS "adjustedPct",
-         (100 * on_time >= target * nullif(eligible, 0)) AS "meetsTarget",
-         coalesce((SELECT max(revision) FROM reviews WHERE period = counts.period), 0) AS revision
-  FROM counts;
+         (100::bigint * on_time >= target::bigint * nullif(eligible, 0)) AS "meetsTarget",
+         coalesce((SELECT max(revision) FROM reviews WHERE period = months.period), 0) AS revision
+  FROM months;
+
+  CREATE INDEX IF NOT EXISTS tickets_closed_at ON tickets (closed_at);
 `;
 
 // The first closure in each period is midnight in Riyadh. Spread cancellations
@@ -125,26 +130,43 @@ async function recentReviews(tx: Transaction, period: string, limit: number) {
   return rows.map(serializeReview);
 }
 
+// A report read needs the same monthly counts in three places. Share one
+// in-flight query inside this read transaction, never between HTTP requests.
 export function queries(tx: Transaction) {
+  async function load() {
+    const { rows } = await tx.query<Quarter & { months: Summary[] }>(
+      'SELECT * FROM quarter_totals ORDER BY quarter DESC',
+    );
+    const periods: Summary[] = [];
+    const quarters = rows.map(({ months, ...quarter }) => {
+      periods.push(...months);
+      return quarter;
+    });
+    return { periods, quarters };
+  }
+  let request: ReturnType<typeof load> | undefined;
+  const aggregates = () => (request ??= load());
+
   return {
     async periods(): Promise<Summary[]> {
-      return (await tx.query<Summary>('SELECT * FROM summaries ORDER BY period DESC')).rows;
+      return (await aggregates()).periods;
     },
 
     async quarters(): Promise<Quarter[]> {
-      return (await tx.query<Quarter>('SELECT * FROM quarters ORDER BY quarter DESC')).rows;
+      return (await aggregates()).quarters;
     },
 
     async report({ period }: { period: string }): Promise<Report | null> {
       if (!isPeriod(period)) return null;
-      const {
-        rows: [summary],
-      } = await tx.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
+      const summary = (await aggregates()).periods.find((row) => row.period === period);
       if (!summary) return null;
       const tickets = await tx.query<TicketRow>(
         `SELECT id, opened_at AS "openedAt", closed_at AS "closedAt",
                 limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
-         FROM outcomes WHERE period = $1 ORDER BY closed_at, id`,
+         FROM outcomes
+         WHERE closed_at >= (($1 || '-01')::timestamp AT TIME ZONE 'Asia/Riyadh')
+           AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')
+         ORDER BY closed_at, id`,
         [period],
       );
       return {
