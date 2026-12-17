@@ -106,6 +106,14 @@ The [offline importer](../scripts/reconcile.ts) accepts a UTF-8 JSON array of 1 
 
 All tickets in one import must close in the same Riyadh month. Use the [July fixture](../examples/july.json) for the exact shape. The importer creates a new in-memory database without demo tickets. It rejects invalid input as a whole and writes only a complete JSON report to standard output. The app’s persistent store remains untouched.
 
+## Source comparison
+
+A rate can survive a bad join. The [comparison tests](../tests/evidence/compare.test.mjs) swap the IDs of two tickets and change a timestamp by one millisecond without changing the summary. A total alone cannot detect either change.
+
+The [two-file checker](../scripts/compare.mjs) validates the source and export separately before matching by ID. Missing and extra are relative to the source. A shared ID can have multiple changed fields but counts as a single changed ticket. Row order is irrelevant. Results list validated IDs and field names. They omit input paths and raw values. The browser compares two files in memory, with a 1 MB limit per file. Clearing them or switching modes discards the selection. [Browser tests](../tests/browser/source.spec.ts) cover replacing a file while a read is pending.
+
+The [shorter export](../examples/july-missing-midnight.json) comes from running the same SQL on a July input without `T-2607-001`. Both exports pass independent verification. Only one matches the supplied source. The [SQL regression](../tests/server/reconcile.test.ts) rebuilds both examples. The [CLI](../scripts/compare-files.mjs) returns 0 for agreement, 1 for a difference and 2 when either input is invalid or unreadable.
+
 ## Independent replay
 
 The [July export](../examples/july-report.json) is generated from the [July input](../examples/july.json) by the same SQL path as a local import. A [regression test](../tests/server/reconcile.test.ts) compares the entire output. The [browser checker](https://swonyu.github.io/sla-review/verify.html) and the [command-line checker](../scripts/verify.mjs) run the same dependency-free calculation against this file. The calculation derives the Riyadh reporting month from each closing timestamp, compares exact millisecond durations, rounds positive rational numbers half up to one decimal place and tests the target before rounding.

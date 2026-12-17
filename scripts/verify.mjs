@@ -5,7 +5,7 @@ import { describeRate, EvidenceError, MAX_BYTES, verifyBytes } from './audit.mjs
 
 export { describeRate, verify } from './audit.mjs';
 
-function readExport(path) {
+export function readFileBytes(path) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const info = fstatSync(file);
@@ -26,7 +26,7 @@ function readExport(path) {
   }
 }
 
-function explain(error) {
+export function explain(error) {
   if (!(error instanceof EvidenceError)) return 'Could not read a regular JSON file';
   if (error.expectedOutcome) {
     return `${error.ticketId} reports ${error.reportedOutcome}, expected ${error.expectedOutcome}`;
@@ -40,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   } else {
     try {
-      const result = verifyBytes(readExport(process.argv[2]));
+      const result = verifyBytes(readFileBytes(process.argv[2]));
       const outcome = describeRate(result);
       console.log(`Verified ${result.period} · ${outcome} · ${result.cancelled} cancelled`);
     } catch (error) {

@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -14,6 +14,19 @@
 4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Review notes and assignments stay out of the export.
 
 The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets and a snapshot of the SQL results. Each browser keeps its own last 20 reviews per month. Use sample notes only. The [local app](#run-the-full-app) runs the Node.js service with persistent PostgreSQL storage.
+
+## What if the report leaves out a ticket?
+
+[Compare July with the source](https://swonyu.github.io/sla-review/verify.html#source) and choose **Omit midnight ticket**. The export still adds up. But `T-2607-001` closed at 21:00 UTC on June 30, exactly midnight on July 1 in Riyadh. Grouping by UTC would lose that on-time ticket. The month drops from **9 of 10 (90.0%)** to **8 of 9 (88.9%)** and misses the target.
+
+Try both files with Node.js from the repository root. No package installation is needed.
+
+```sh
+node scripts/compare-files.mjs examples/july.json examples/july-report.json
+node scripts/compare-files.mjs examples/july.json examples/july-missing-midnight.json
+```
+
+The first command exits with 0. The second prints `Missing from export T-2607-001` and exits with 1. Invalid input exits with 2. The [comparison](scripts/compare.mjs) joins by ID and checks each timestamp, time limit and cancellation flag. Both files can agree even if the source is incomplete.
 
 ## Print the month
 
@@ -78,6 +91,7 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | --- | --- | --- |
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
+| Could two different files produce the same rate? | [Match by ticket ID](scripts/compare.mjs) | [Swapped IDs](tests/evidence/compare.test.mjs) · [Browser comparison](tests/browser/source.spec.ts) |
 | What if two reviewers save at once? | [Revision check](src/server/database.ts#L158-L195) | [Competing requests](tests/server/app.test.ts) |
 | What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L158-L195) | [Rollback and retry](tests/server/followUp.test.ts) |
 | What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |

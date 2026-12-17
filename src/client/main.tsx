@@ -262,6 +262,9 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
                 'تُحفظ المراجعات في هذا المتصفح فقط. استخدم ملاحظات تجريبية.',
               )
             : t('Synthetic tickets for local testing.', 'تذاكر تجريبية للاختبار المحلي.')}
+        <a href="./verify.html#source" target="_blank" rel="noreferrer">
+          {t('Compare with source', 'مطابقة مع السجل الأصلي')}
+        </a>
         {browserOnly && (
           <a href="https://github.com/swonyu/sla-review" rel="noreferrer">
             {t('Source code', 'الكود المصدري')}
@@ -298,8 +301,8 @@ function ExportButton({ report }: { report: Report }) {
           id="export"
           className="secondary"
           title={t(
-            'Download the full month as JSON, excluding review notes',
-            'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة',
+            'Download the full month as JSON without review notes or assignments',
+            'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة أو تفاصيل التكليف',
           )}
           type="button"
           disabled={state === 'pending'}

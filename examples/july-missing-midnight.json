@@ -1,0 +1,103 @@
+{
+  "format": "sla-review/v1",
+  "rule": {
+    "timeZone": "Asia/Riyadh",
+    "periodBy": "closedAt",
+    "exclude": "cancelled",
+    "onTimeIf": "closedAt - openedAt <= limitMinutes * 60000"
+  },
+  "summary": {
+    "period": "2026-07",
+    "total": 10,
+    "onTime": 8,
+    "late": 1,
+    "cancelled": 1,
+    "eligible": 9,
+    "targetPct": 90,
+    "reportedPct": 80,
+    "adjustedPct": 88.9,
+    "meetsTarget": false
+  },
+  "tickets": [
+    {
+      "id": "T-2607-002",
+      "openedAt": "2026-07-02T07:12:17.000Z",
+      "closedAt": "2026-07-02T07:21:30.000Z",
+      "limitMinutes": 15,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-003",
+      "openedAt": "2026-07-03T10:00:00.000Z",
+      "closedAt": "2026-07-03T10:30:00.001Z",
+      "limitMinutes": 30,
+      "cancelled": false,
+      "outcome": "late"
+    },
+    {
+      "id": "T-2607-004",
+      "openedAt": "2026-07-07T06:28:00.000Z",
+      "closedAt": "2026-07-07T07:10:48.000Z",
+      "limitMinutes": 45,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-005",
+      "openedAt": "2026-07-11T14:10:30.000Z",
+      "closedAt": "2026-07-11T14:13:20.000Z",
+      "limitMinutes": 15,
+      "cancelled": true,
+      "outcome": "cancelled"
+    },
+    {
+      "id": "T-2607-006",
+      "openedAt": "2026-07-12T05:55:00.000Z",
+      "closedAt": "2026-07-12T06:51:00.000Z",
+      "limitMinutes": 60,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-007",
+      "openedAt": "2026-07-16T08:10:00.000Z",
+      "closedAt": "2026-07-16T09:20:15.000Z",
+      "limitMinutes": 90,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-008",
+      "openedAt": "2026-07-19T19:50:00.000Z",
+      "closedAt": "2026-07-19T21:34:00.000Z",
+      "limitMinutes": 120,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-009",
+      "openedAt": "2026-07-21T11:08:00.000Z",
+      "closedAt": "2026-07-21T11:22:30.000Z",
+      "limitMinutes": 15,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-010",
+      "openedAt": "2026-07-26T06:22:42.500Z",
+      "closedAt": "2026-07-26T06:40:50.000Z",
+      "limitMinutes": 30,
+      "cancelled": false,
+      "outcome": "on_time"
+    },
+    {
+      "id": "T-2607-011",
+      "openedAt": "2026-07-31T20:30:00.000Z",
+      "closedAt": "2026-07-31T20:59:59.999Z",
+      "limitMinutes": 30,
+      "cancelled": false,
+      "outcome": "on_time"
+    }
+  ]
+}

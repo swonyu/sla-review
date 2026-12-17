@@ -6,7 +6,8 @@ const rule = {
   exclude: 'cancelled',
   onTimeIf: 'closedAt - openedAt <= limitMinutes * 60000',
 };
-const ticketFields = ['id', 'openedAt', 'closedAt', 'limitMinutes', 'cancelled', 'outcome'];
+const sourceFields = ['id', 'openedAt', 'closedAt', 'limitMinutes', 'cancelled'];
+const ticketFields = [...sourceFields, 'outcome'];
 const localMonth = new Intl.DateTimeFormat('en', {
   timeZone: rule.timeZone,
   year: 'numeric',
@@ -92,37 +93,54 @@ export function verify(bundle) {
   }
   if (!matches(bundle.rule, rule)) throw new EvidenceError('rule');
   const { summary, tickets } = bundle;
-  if (!Array.isArray(tickets) || tickets.length < 1 || tickets.length > 1000) {
-    throw new EvidenceError('count');
-  }
   if (!isRecord(summary)) throw new EvidenceError('summary');
   const { period } = summary;
   if (typeof period !== 'string' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(period)) {
     throw new EvidenceError('period');
   }
-  const idPrefix = 'T-' + period.slice(2).replace('-', '') + '-';
+  const computed = calculate(tickets, period);
+  if (!matches(summary, computed)) throw new EvidenceError('summary');
+  return computed;
+}
+
+// Raw source rows have no outcome or declared month. An export must supply both.
+function calculate(tickets, declaredMonth) {
+  if (!Array.isArray(tickets) || tickets.length < 1 || tickets.length > 1000) {
+    throw new EvidenceError('count');
+  }
+  const isExport = declaredMonth !== undefined;
+  const fields = isExport ? ticketFields : sourceFields;
+  let period = declaredMonth;
   const ids = new Set();
   let onTime = 0;
   let cancelled = 0;
   for (const ticket of tickets) {
-    if (!hasFields(ticket, ticketFields)) throw new EvidenceError('ticket', ticket?.id);
+    if (!hasFields(ticket, fields)) throw new EvidenceError('ticket', ticket?.id);
     const { id, limitMinutes, outcome } = ticket;
     if (!validId(id) || typeof ticket.cancelled !== 'boolean') {
       throw new EvidenceError('ticket', id);
     }
-    if (!id.startsWith(idPrefix)) throw new EvidenceError('period', id);
     if (ids.has(id)) throw new EvidenceError('duplicate', id);
     ids.add(id);
     const opened = instant(ticket.openedAt, id);
     const closed = instant(ticket.closedAt, id);
-    if (periodOf(closed) !== period) throw new EvidenceError('period', id);
+    const month = periodOf(closed);
+    period ??= month;
+    // A UTC closure in late December 2099 can already be January 2100 in Riyadh.
+    if (
+      month !== period ||
+      !month.startsWith('20') ||
+      id.slice(2, 6) !== month.slice(2).replace('-', '')
+    ) {
+      throw new EvidenceError('period', id);
+    }
     if (closed < opened) throw new EvidenceError('time', id);
     if (!Number.isInteger(limitMinutes) || limitMinutes < 1 || limitMinutes > 1440) {
       throw new EvidenceError('limit', id);
     }
     const within = closed - opened <= limitMinutes * 60000;
     const expected = ticket.cancelled ? 'cancelled' : within ? 'on_time' : 'late';
-    if (outcome !== expected) {
+    if (isExport && outcome !== expected) {
       const error = new EvidenceError('outcome', id);
       if (['cancelled', 'on_time', 'late'].includes(outcome)) {
         error.expectedOutcome = expected;
@@ -136,7 +154,7 @@ export function verify(bundle) {
   const total = tickets.length;
   const eligible = total - cancelled;
   const targetPct = 90;
-  const computed = {
+  return {
     period,
     total,
     onTime,
@@ -148,8 +166,6 @@ export function verify(bundle) {
     adjustedPct: eligible ? percent(onTime, eligible) : null,
     meetsTarget: eligible ? onTime * 100 >= targetPct * eligible : null,
   };
-  if (!matches(summary, computed)) throw new EvidenceError('summary');
-  return computed;
 }
 
 // Both formats contain only small integers and rates rounded to tenths. Check
@@ -182,21 +198,34 @@ export function hasUnambiguousFields(text, records) {
   return count === records.reduce((n, record) => n + Object.keys(record).length, 0);
 }
 
-export function verifyBytes(bytes) {
+function parseBytes(bytes) {
   if (!(bytes instanceof Uint8Array)) throw new EvidenceError('json');
   if (bytes.byteLength > MAX_BYTES) throw new EvidenceError('size');
-  let text;
-  let bundle;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    bundle = JSON.parse(text);
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return { text, value: JSON.parse(text) };
   } catch {
     throw new EvidenceError('json');
   }
-  const result = verify(bundle);
+}
+
+export function readSource(bytes) {
+  const { text, value: tickets } = parseBytes(bytes);
+  const summary = calculate(tickets);
+  if (!hasUnambiguousFields(text, tickets)) throw new EvidenceError('json');
+  return { summary, tickets };
+}
+
+export function readEvidence(bytes) {
+  const { text, value: bundle } = parseBytes(bytes);
+  const summary = verify(bundle);
   const records = [bundle, bundle.rule, bundle.summary, ...bundle.tickets];
   if (!hasUnambiguousFields(text, records)) throw new EvidenceError('json');
-  return result;
+  return { summary, tickets: bundle.tickets };
+}
+
+export function verifyBytes(bytes) {
+  return readEvidence(bytes).summary;
 }
 
 export function describeRate(result) {

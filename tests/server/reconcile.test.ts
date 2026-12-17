@@ -54,6 +54,18 @@ test('July reconciles to an independently verifiable export without opening a pe
   assert.match(check.stdout, /Verified 2026-07/);
 });
 
+test('the second July export is computed from the same batch minus the Riyadh midnight ticket', async () => {
+  const rows = JSON.parse(readFileSync('examples/july.json', 'utf8')) as (typeof ticket)[];
+  assert.deepEqual(rows[0], ticket);
+  const shorter = await reconcile(rows.slice(1));
+  assert.deepEqual(
+    shorter,
+    JSON.parse(readFileSync('examples/july-missing-midnight.json', 'utf8')),
+  );
+  assert.equal(shorter.summary.adjustedPct, 88.9);
+  assert.equal(shorter.summary.meetsTarget, false);
+});
+
 test('a full batch can replace the June fixture and have no eligible tickets', async () => {
   const rows = Array.from({ length: 1000 }, (_, n) => ({
     ...ticket,

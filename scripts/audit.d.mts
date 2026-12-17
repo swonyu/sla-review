@@ -1,4 +1,4 @@
-import type { Outcome, Summary } from '../src/shared/contract.js';
+import type { Outcome, Summary, Ticket } from '../src/shared/contract.js';
 
 export const MAX_BYTES: 1_000_000;
 export type VerifiedSummary = Omit<Summary, 'revision'>;
@@ -26,6 +26,15 @@ export class EvidenceError extends Error {
 
 export function verify(value: unknown): VerifiedSummary;
 export function verifyBytes(bytes: Uint8Array): VerifiedSummary;
+type SourceTicket = Pick<Ticket, 'id' | 'openedAt' | 'closedAt' | 'limitMinutes' | 'cancelled'>;
+export function readSource(bytes: Uint8Array): {
+  summary: VerifiedSummary;
+  tickets: SourceTicket[];
+};
+export function readEvidence(bytes: Uint8Array): {
+  summary: VerifiedSummary;
+  tickets: (SourceTicket & { outcome: Outcome })[];
+};
 export function hasUnambiguousFields(text: string, records: readonly object[]): boolean;
 export function describeRate(
   result: Pick<

@@ -4,8 +4,7 @@
 }
 .proof-heading,
 .proof-source,
-.proof-equation,
-.proof-experiment {
+.proof-equation {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -47,6 +46,9 @@
 }
 #proof-result {
   padding-block: 24px;
+}
+#proof-result button {
+  margin-top: 16px;
 }
 .proof-verdict {
   display: flex;
@@ -124,12 +126,9 @@
   background: #fbfcfb;
   border-radius: 0 0 var(--radius) var(--radius);
 }
-.proof-experiment button {
-  flex: none;
-}
 .proof-experiment p {
   color: var(--muted);
-  max-width: 57ch;
+  max-width: 74ch;
   margin-block: 6px 14px;
 }
 .proof-clock {
@@ -171,8 +170,7 @@
   gap: 12px 24px;
 }
 @container page (width < 40rem) {
-  .proof-heading,
-  .proof-experiment {
+  .proof-heading {
     flex-direction: column;
     align-items: start;
     gap: 16px;
@@ -214,9 +212,6 @@
   .proof-experiment,
   .proof-equation {
     overflow-wrap: anywhere;
-  }
-  .proof-experiment button {
-    max-width: 100%;
   }
 }
 
