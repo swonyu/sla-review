@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import type { loadReport } from '../../src/client/api.js';
 import { accessible, eachBuild } from './builds.js';
 
 const quarterLink = '/#quarter/2026-Q2';
@@ -113,6 +114,53 @@ eachBuild((mode, base) => {
   });
 
   if (mode === 'client') {
+    test('a malformed response keeps the quarter link available for retry', async ({ page }) => {
+      type Data = Awaited<ReturnType<typeof loadReport>>;
+      const cases: [string, (data: Data) => void][] = [
+        ['null quarter', (data) => Object.assign(data, { quarters: [null] })],
+        ['missing months', ({ quarters }) => Object.assign(quarters[0], { periods: undefined })],
+        ['wrong quarter', ({ quarters }) => Object.assign(quarters[0], { quarter: '2026-Q1' })],
+        ['missing June', ({ quarters }) => quarters[0].periods.pop()],
+        ['invalid month', ({ periods }) => Object.assign(periods[2], { period: '2026-13' })],
+        ['text rate', ({ quarters }) => Object.assign(quarters[0], { adjustedPct: '89.8' })],
+        ['text scenario', ({ quarters }) => Object.assign(quarters[0], { recoveredPct: '90.6' })],
+        [
+          'invalid timestamp',
+          ({ report }) => Object.assign(report.tickets[0], { closedAt: 'unknown' }),
+        ],
+        [
+          'impossible day',
+          ({ report }) =>
+            Object.assign(report.tickets[0], { openedAt: '2026-02-29T12:00:00.000Z' }),
+        ],
+      ];
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
+      for (const [reason, change] of cases) {
+        await test.step(reason, async () => {
+          await page.route(
+            base() + '/graphql',
+            async (route) => {
+              const response = await route.fetch();
+              const json = await response.json();
+              change(json.data);
+              await route.fulfill({ response, json });
+            },
+            { times: 1 },
+          );
+          if (page.url() === 'about:blank') await page.goto(base() + quarterLink);
+          else await page.reload();
+          const alert = page.getByRole('alert');
+          await expect(alert).toContainText('June 2026');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await alert.getByRole('button', { name: 'Try again' }).click();
+          await expect(page.locator('#quarter-rate')).toHaveText('89.8%');
+          await expect(page).toHaveURL(base() + quarterLink);
+          expect(errors).toEqual([]);
+        });
+      }
+    });
+
     test('a failed quarter link opens only after a successful retry', async ({ page }) => {
       await page.route('**/graphql', (route) => route.abort(), { times: 1 });
       await page.goto(base() + quarterLink);

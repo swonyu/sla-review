@@ -114,13 +114,16 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
     }
     setStage('saving');
     try {
-      const review = await saveReview({
-        period,
-        expectedRevision: input.expectedRevision,
-        decision: input.decision === 'acknowledged' || completing ? 'acknowledged' : 'flagged',
-        note: input.note.trim(),
-        ...(followUp && { followUp }),
-      });
+      const review = await saveReview(
+        {
+          period,
+          expectedRevision: input.expectedRevision,
+          decision: input.decision === 'acknowledged' || completing ? 'acknowledged' : 'flagged',
+          note: input.note.trim(),
+          ...(followUp && { followUp }),
+        },
+        latest,
+      );
       update({
         ...report,
         summary: { ...summary, revision: review.revision },
@@ -141,6 +144,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
     setStage('refreshing');
     try {
       const latest = await loadReport(period);
+      if (latest.report.summary.revision < revision) throw new Error('Older review history');
       update(latest.report);
       if (isReadOnly()) {
         setStage('offline');

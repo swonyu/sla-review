@@ -121,6 +121,10 @@ curl -i "$base/api/reviews" -H 'Content-Type: application/json' \
 
 Expect **201** with revision 2. Completion copies the latest assignment details into the response and history. A new read shows revisions 2 then 1 and the same June rates. Replaying the original assignment against revision 0 still returns 409. Stop the disposable server with Ctrl+C when done.
 
+The [web client](../src/client/api.ts) confirms a save only on **201** with exactly `revision`, `decision`, `note` and `createdAt`, plus `followUp` for an assignment or completion. It checks the next revision, the submitted decision and trimmed note, the UTC timestamp format and any assignment details. An extra field such as `error` leaves the save unconfirmed.
+
+If the reply is lost or doesn’t match, the review may already be in the database. Keep the page open and choose **Load latest review**. This [checks the history](../tests/browser/receipt.spec.ts) without sending your draft again. If the history is incomplete or older than the revision on screen, the draft stays open and you can try loading it again.
+
 ### Submission fields
 
 Send exactly four required fields and optionally `followUp`. The [parser](../src/server/submission.ts) checks shape before the [transaction](../src/server/database.ts#L217-L255) checks the month, revision and open assignment.
