@@ -234,7 +234,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
         )}
         {report && testing && !comparing && !reviewing && (
           <PolicyPanel
-            key={replay?.key ?? period}
+            key={'policy:' + (replay?.key ?? period)}
             report={report}
             initial={replay?.policy}
             close={dismissPolicy}

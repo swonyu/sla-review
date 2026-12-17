@@ -36,6 +36,45 @@ async function followLink(page: Page, hash: string) {
 }
 
 eachBuild((mode, base) => {
+  test('closing the policy panel keeps one working ticket log and its filters', async ({
+    page,
+  }) => {
+    await page.goto(base());
+    const late = page.locator('[data-filter=late]');
+    const search = page.locator('#search');
+    const tickets = page.locator('[data-ticket]');
+    const log = page.locator('#ticket-log');
+    await late.click();
+    await search.fill('006');
+    await page.locator('#test-policy').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(tickets).toHaveCount(100);
+    await expect(log).toBeVisible();
+    await expect(late).toHaveAttribute('aria-pressed', 'true');
+    await expect(search).toHaveValue('006');
+    const ticket = log.locator('.ticket-link');
+    await expect(ticket).toHaveText('T-2606-006');
+    await ticket.click();
+    await expect(page.getByRole('dialog')).toHaveAccessibleName('T-2606-006');
+    await page.keyboard.press('Escape');
+
+    for (const [period, count] of [
+      ['2026-05', 40],
+      ['2026-06', 100],
+    ] as const) {
+      await page.locator('#period').selectOption(period);
+      await expect(tickets).toHaveCount(count);
+      await expect(log).toBeVisible();
+      expect(
+        await tickets.evaluateAll(
+          (items) => new Set(items.map((el) => el.getAttribute('data-ticket'))).size,
+        ),
+      ).toBe(count);
+    }
+  });
+
   test('trying the 71-minute limit changes three May outcomes and preserves the export', async ({
     page,
   }) => {
