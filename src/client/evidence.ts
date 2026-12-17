@@ -46,13 +46,17 @@ export function evidenceFor({ summary, tickets }: Report) {
 }
 
 export function downloadEvidence(report: Report) {
-  const file = new Blob([JSON.stringify(evidenceFor(report), null, 2) + '\n'], {
+  downloadJson(`sla-review-${report.summary.period}.json`, evidenceFor(report));
+}
+
+export function downloadJson(name: string, value: unknown) {
+  const file = new Blob([JSON.stringify(value, null, 2) + '\n'], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(file);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `sla-review-${report.summary.period}.json`;
+  anchor.download = name;
   try {
     anchor.click();
   } finally {

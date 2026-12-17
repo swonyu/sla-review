@@ -112,6 +112,8 @@ A rate can survive a bad join. The [comparison tests](../tests/evidence/compare.
 
 The [two-file checker](../scripts/compare.mjs) validates the source and export separately before matching by ID. Missing and extra are relative to the source. A shared ID can have multiple changed fields but counts as a single changed ticket. Row order is irrelevant. Results list validated IDs and field names. They omit input paths and raw values. The browser compares two files in memory, with a 1 MB limit per file. Clearing them or switching modes discards the selection. [Browser tests](../tests/browser/source.spec.ts) cover replacing a file while a read is pending.
 
+The [detail panel](../src/client/TracePanel.tsx) shows the original UTC instants, Riyadh time, elapsed duration and exact margin for a differing ID. Cancellation overrides the deadline. Durations can exceed 24 hours. The CLI only receives the comparison summary and differences. An explicit browser inspection keeps the differing rows in a temporary lookup by ID. Back closes the panel before leaving the comparison. The navigation entry records only that a panel opened. [Interaction tests](../tests/browser/trace.spec.ts) compare the three sample downloads byte for byte and check that locally selected files never become download links.
+
 The [shorter export](../examples/july-missing-midnight.json) comes from running the same SQL on a July input without `T-2607-001`. Both exports pass independent verification. Only one matches the supplied source. The [SQL regression](../tests/server/reconcile.test.ts) rebuilds both examples. The [CLI](../scripts/compare-files.mjs) returns 0 for agreement, 1 for a difference and 2 when either input is invalid or unreadable.
 
 ## Independent replay

@@ -19,6 +19,8 @@ The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets a
 
 [Compare July with the source](https://swonyu.github.io/sla-review/verify.html#source) and choose **Omit midnight ticket**. The export still adds up. But `T-2607-001` closed at 21:00 UTC on June 30, exactly midnight on July 1 in Riyadh. Grouping by UTC would lose that on-time ticket. The month drops from **9 of 10 (90.0%)** to **8 of 9 (88.9%)** and misses the target.
 
+Select the missing ticket to check the original UTC times and the date in Riyadh. In the July example you can download the source and either export. Choose **Restore ticket** to compare the complete export again. For your own test files, the page only displays the differences. Nothing is written back.
+
 Try both files with Node.js from the repository root. No package installation is needed.
 
 ```sh

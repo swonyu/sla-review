@@ -24,6 +24,12 @@ export class EvidenceError extends Error {
   constructor(code: EvidenceCode, ticketId?: string);
 }
 
+export function ticketTiming(
+  openedMs: number,
+  closedMs: number,
+  limitMinutes: number,
+  cancelled: boolean,
+): { elapsedMs: number; marginMs: number; outcome: Outcome };
 export function verify(value: unknown): VerifiedSummary;
 export function verifyBytes(bytes: Uint8Array): VerifiedSummary;
 type SourceTicket = Pick<Ticket, 'id' | 'openedAt' | 'closedAt' | 'limitMinutes' | 'cancelled'>;
@@ -36,6 +42,7 @@ export function readEvidence(bytes: Uint8Array): {
   tickets: (SourceTicket & { outcome: Outcome })[];
 };
 export function hasUnambiguousFields(text: string, records: readonly object[]): boolean;
+export function isExactRate(onTime: number, total: number, percent: number): boolean;
 export function describeRate(
   result: Pick<
     VerifiedSummary,

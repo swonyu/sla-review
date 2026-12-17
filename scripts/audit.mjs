@@ -84,6 +84,14 @@ function percent(n, d) {
   return Math.floor((2000 * n + d) / (2 * d)) / 10;
 }
 
+// Share the exact deadline calculation between validation and the detail view.
+export function ticketTiming(openedMs, closedMs, limitMinutes, cancelled) {
+  const elapsedMs = closedMs - openedMs;
+  const marginMs = limitMinutes * 60_000 - elapsedMs;
+  const outcome = cancelled ? 'cancelled' : marginMs >= 0 ? 'on_time' : 'late';
+  return { elapsedMs, marginMs, outcome };
+}
+
 export function verify(bundle) {
   if (
     !hasFields(bundle, ['format', 'rule', 'summary', 'tickets']) ||
@@ -138,8 +146,7 @@ function calculate(tickets, declaredMonth) {
     if (!Number.isInteger(limitMinutes) || limitMinutes < 1 || limitMinutes > 1440) {
       throw new EvidenceError('limit', id);
     }
-    const within = closed - opened <= limitMinutes * 60000;
-    const expected = ticket.cancelled ? 'cancelled' : within ? 'on_time' : 'late';
+    const { outcome: expected } = ticketTiming(opened, closed, limitMinutes, ticket.cancelled);
     if (isExport && outcome !== expected) {
       const error = new EvidenceError('outcome', id);
       if (['cancelled', 'on_time', 'late'].includes(outcome)) {
@@ -148,8 +155,8 @@ function calculate(tickets, declaredMonth) {
       }
       throw error;
     }
-    if (ticket.cancelled) cancelled += 1;
-    else if (within) onTime += 1;
+    if (expected === 'cancelled') cancelled += 1;
+    else if (expected === 'on_time') onTime += 1;
   }
   const total = tickets.length;
   const eligible = total - cancelled;
@@ -228,6 +235,10 @@ export function verifyBytes(bytes) {
   return readEvidence(bytes).summary;
 }
 
+export function isExactRate(onTime, total, percent) {
+  return onTime * 1000 === Math.round(percent * 10) * total;
+}
+
 export function describeRate(result) {
   if (!result.eligible) return 'no eligible tickets';
   const fraction = result.onTime + '/' + result.eligible;
@@ -236,7 +247,7 @@ export function describeRate(result) {
       fraction + ' rounds to ' + result.adjustedPct.toFixed(1) + '% · below target before rounding'
     );
   }
-  return (
-    fraction + ' = ' + result.adjustedPct + '% · target ' + (result.meetsTarget ? 'met' : 'missed')
-  );
+  const sign = isExactRate(result.onTime, result.eligible, result.adjustedPct) ? '=' : '≈';
+  const verdict = result.meetsTarget ? 'met' : 'missed';
+  return `${fraction} ${sign} ${result.adjustedPct}% · target ${verdict}`;
 }

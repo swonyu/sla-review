@@ -375,6 +375,7 @@ footer {
   font-size: 1.625rem;
 }
 .matrix-section {
+  container: tiles / inline-size;
   padding: var(--pad);
   display: flex;
   flex-direction: column;
@@ -405,6 +406,16 @@ footer {
   color: var(--ink);
   font-weight: 590;
   font-variant-numeric: tabular-nums;
+}
+/* A preview must not move the ticket under the pointer. */
+@container tiles (width < 23rem) {
+  .matrix-caption {
+    flex-wrap: wrap;
+  }
+  .matrix-caption > span {
+    flex-basis: 100%;
+    min-block-size: 2lh;
+  }
 }
 .matrix {
   display: grid;
@@ -1585,7 +1596,7 @@ footer a {
     gap: 5px;
   }
 }
-@container page (width < 18rem) {
+@container page (width < 19rem) {
   .actions {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1648,5 +1659,24 @@ footer a {
   }
   .review-result bdi {
     white-space: nowrap;
+  }
+}
+
+/* In a short window, a fixed heading and footer can crowd the content out.
+   Let the entire dialog scroll as a single surface. */
+@media (max-height: 520px) {
+  .panel {
+    display: block;
+    overflow-y: auto;
+  }
+  .panel .panel-head {
+    padding-block: 12px;
+  }
+  .panel .panel-head h2 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+  .panel-content {
+    overflow: visible;
   }
 }

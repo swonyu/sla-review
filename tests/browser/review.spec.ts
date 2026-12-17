@@ -159,7 +159,7 @@ eachBuild((mode, base) => {
     expect(raw).not.toContain(secondNote);
     expect(
       execFileSync(process.execPath, ['scripts/verify.mjs', path], { encoding: 'utf8' }),
-    ).toContain('85/92 = 92.4%');
+    ).toContain('85/92 ≈ 92.4%');
   });
 
   test('keyboard, contrast and labels across the two interface languages', async ({ page }) => {

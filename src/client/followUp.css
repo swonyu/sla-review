@@ -106,19 +106,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-height: 520px) {
-  .panel:has(.review-content) {
-    display: block;
-    overflow-y: auto;
-  }
-  .panel:has(.review-content) .panel-head {
-    padding-block: 12px;
-  }
-  .panel:has(.review-content) .panel-head h2 {
-    font-size: 1.125rem;
-    line-height: 1.4;
-  }
-  .review-content {
-    overflow: visible;
-  }
-}

@@ -165,7 +165,7 @@ test('Node CLI distinguishes match, mismatch and unreadable or invalid input wit
   const difference = run(raw, exported);
   assert.equal(difference.status, 1);
   assert.equal(difference.stderr, '');
-  assert.match(difference.stdout, /Source 2026-07 .*8\/9 = 88.9% · target missed/);
+  assert.match(difference.stdout, /Source 2026-07 .*8\/9 ≈ 88\.9% · target missed/);
   assert.match(difference.stdout, /Export 2026-07 .*9\/10 = 90% · target met/);
   assert.match(difference.stdout, /Extra in export T-2607-001/);
 

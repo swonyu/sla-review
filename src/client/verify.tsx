@@ -5,6 +5,7 @@ import { Header, LocalizedApp } from './Site';
 import { useCopy } from './locale';
 import {
   EvidenceError,
+  isExactRate,
   MAX_BYTES,
   verify,
   verifyBytes,
@@ -193,7 +194,7 @@ function SingleCheck() {
 }
 
 function Rate({ count, base, percent }: { count: number; base: number; percent: number }) {
-  const exact = count * 1000 === Math.round(percent * 10) * base;
+  const exact = isExactRate(count, base, percent);
   return (
     <bdi dir="ltr">
       {count} / {base} {exact ? '=' : '≈'} {percent.toFixed(1)}%

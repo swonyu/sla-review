@@ -1,4 +1,4 @@
-import { EvidenceError, type VerifiedSummary } from './audit.mjs';
+import { EvidenceError, type ticketTiming, type VerifiedSummary } from './audit.mjs';
 
 export type SourceField = 'openedAt' | 'closedAt' | 'limitMinutes' | 'cancelled';
 export interface Comparison {
@@ -23,3 +23,22 @@ export class ComparisonError extends EvidenceError {
 
 /** Throws ComparisonError for an invalid input. All ID lists are sorted. */
 export function compareBytes(sourceBytes: Uint8Array, evidenceBytes: Uint8Array): Comparison;
+
+export interface DetailRow extends ReturnType<typeof ticketTiming> {
+  openedAt: string;
+  closedAt: string;
+  limitMinutes: number;
+  cancelled: boolean;
+}
+
+export interface TicketDetail {
+  id: string;
+  source: DetailRow | null;
+  evidence: DetailRow | null;
+}
+
+/** Only differing tickets have details. A null side means that file lacks the ticket. */
+export function inspectBytes(
+  sourceBytes: Uint8Array,
+  evidenceBytes: Uint8Array,
+): { comparison: Comparison; detail(id: string): TicketDetail | null };

@@ -1,5 +1,5 @@
 // Pure, local comparison. Each file has to pass its own checks before we join by ID.
-import { EvidenceError, readEvidence, readSource } from './audit.mjs';
+import { EvidenceError, readEvidence, readSource, ticketTiming } from './audit.mjs';
 
 const fields = ['openedAt', 'closedAt', 'limitMinutes', 'cancelled'];
 
@@ -29,7 +29,7 @@ function read(side, bytes) {
  * group. Missing and extra are relative to the source. A match says nothing
  * about the origin or completeness of the source itself.
  */
-export function compareBytes(sourceBytes, evidenceBytes) {
+function compare(sourceBytes, evidenceBytes, pairs) {
   const source = read('source', sourceBytes);
   const evidence = read('evidence', evidenceBytes);
   const reported = new Map(evidence.tickets.map((ticket) => [ticket.id, ticket]));
@@ -40,14 +40,20 @@ export function compareBytes(sourceBytes, evidenceBytes) {
     const item = reported.get(row.id);
     if (!item) {
       missing.push(row.id);
+      pairs?.set(row.id, { source: row, evidence: null });
       continue;
     }
     reported.delete(row.id);
     const differences = fields.filter((field) => row[field] !== item[field]);
-    if (differences.length) changed.push({ id: row.id, fields: differences });
-    else unchanged += 1;
+    if (differences.length) {
+      changed.push({ id: row.id, fields: differences });
+      pairs?.set(row.id, { source: row, evidence: item });
+    } else unchanged += 1;
   }
   const extra = [...reported.keys()].sort();
+  if (pairs) {
+    for (const [id, item] of reported) pairs.set(id, { source: null, evidence: item });
+  }
   missing.sort();
   changed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return {
@@ -59,4 +65,33 @@ export function compareBytes(sourceBytes, evidenceBytes) {
     changed,
     unchanged,
   };
+}
+
+export function compareBytes(sourceBytes, evidenceBytes) {
+  return compare(sourceBytes, evidenceBytes);
+}
+
+function detailRow(row) {
+  if (!row) return null;
+  const { openedAt, closedAt, limitMinutes, cancelled } = row;
+  return {
+    openedAt,
+    closedAt,
+    limitMinutes,
+    cancelled,
+    ...ticketTiming(Date.parse(openedAt), Date.parse(closedAt), limitMinutes, cancelled),
+  };
+}
+
+// Only an explicit inspection keeps rows for later lookup. Return fresh values
+// so a caller editing a detail cannot change the next lookup.
+export function inspectBytes(sourceBytes, evidenceBytes) {
+  const pairs = new Map();
+  const comparison = compare(sourceBytes, evidenceBytes, pairs);
+  function detail(id) {
+    const pair = pairs.get(id);
+    if (!pair) return null;
+    return { id, source: detailRow(pair.source), evidence: detailRow(pair.evidence) };
+  }
+  return { comparison, detail };
 }

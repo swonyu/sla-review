@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { FileJson, FileMinus2, RotateCcw } from 'lucide-react';
+import { Download, FileJson, FileMinus2, RotateCcw } from 'lucide-react';
 import raw from '../../examples/july.json';
 import complete from '../../examples/july-report.json';
 import shorter from '../../examples/july-missing-midnight.json';
 import { MAX_BYTES } from '../../scripts/audit.mjs';
-import { compareBytes, ComparisonError, type Comparison } from '../../scripts/compare.mjs';
+import { inspectBytes, ComparisonError } from '../../scripts/compare.mjs';
 import { Mismatch, type Failure } from './EvidenceIssue';
+import { downloadJson } from './evidence';
 import { SourceResult } from './SourceResult';
 import { useCopy } from './locale';
 import './sourceCheck.css';
@@ -16,13 +17,13 @@ type Input =
   | { state: 'error'; code: 'size' | 'read' }
   | { state: 'ready'; bytes: Uint8Array };
 type Pair = Partial<Record<Side, Input>>;
-type Result = { value: Comparison } | { side: Side; error: Failure };
+type Result = { value: ReturnType<typeof inspectBytes> } | { side: Side; error: Failure };
 
 const encoded = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 function compare(pair: Pair | null, omitted: boolean): Result | null {
   if (!pair) {
-    return { value: compareBytes(encoded(raw), encoded(omitted ? shorter : complete)) };
+    return { value: inspectBytes(encoded(raw), encoded(omitted ? shorter : complete)) };
   }
   for (const side of ['source', 'evidence'] as const) {
     const file = pair[side];
@@ -30,7 +31,7 @@ function compare(pair: Pair | null, omitted: boolean): Result | null {
   }
   if (pair.source?.state !== 'ready' || pair.evidence?.state !== 'ready') return null;
   try {
-    return { value: compareBytes(pair.source.bytes, pair.evidence.bytes) };
+    return { value: inspectBytes(pair.source.bytes, pair.evidence.bytes) };
   } catch (error) {
     if (!(error instanceof ComparisonError)) throw error;
     return { side: error.side, error };
@@ -224,7 +225,7 @@ export function SourceCheck() {
           role="region"
           aria-label={t('Comparison result', 'نتيجة المطابقة')}
           tabIndex={-1}
-          data-status={result && 'value' in result ? result.value.status : undefined}
+          data-status={result && 'value' in result ? result.value.comparison.status : undefined}
           data-problem={result && 'error' in result ? result.error.code : undefined}
         >
           {!result ? (
@@ -235,7 +236,7 @@ export function SourceCheck() {
               )}
             </p>
           ) : 'value' in result ? (
-            <SourceResult value={result.value} />
+            <SourceResult {...result.value} />
           ) : (
             <Mismatch
               error={result.error}
@@ -258,6 +259,25 @@ export function SourceCheck() {
                 ' في ٣٠ يونيو الساعة ٢١:٠٠ بالتوقيت العالمي، أي عند منتصف ليل الأول من يوليو بتوقيت الرياض. لو اعتُمد التوقيت العالمي لغابت التذكرة عن تقرير يوليو رغم إغلاقها ضمن المهلة.',
               )}
             </p>
+            <div className="sample-files">
+              <button id="save-source" type="button" onClick={() => downloadJson('july.json', raw)}>
+                <Download /> {t('Download July source', 'نزّل سجل يوليو الأصلي')}
+              </button>
+              <button
+                id="save-export"
+                type="button"
+                onClick={() =>
+                  omitted
+                    ? downloadJson('july-missing-midnight.json', shorter)
+                    : downloadJson('july-report.json', complete)
+                }
+              >
+                <Download />{' '}
+                {omitted
+                  ? t('Download export with missing ticket', 'نزّل الملف الناقص')
+                  : t('Download complete export', 'نزّل الملف المصدّر كاملًا')}
+              </button>
+            </div>
           </div>
         )}
       </section>

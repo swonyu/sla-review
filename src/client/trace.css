@@ -1,0 +1,86 @@
+.source-difference button,
+.sample-files button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  text-align: start;
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 0;
+}
+.source-difference button:hover,
+.sample-files button:hover {
+  color: var(--ink);
+}
+.sample-files {
+  display: flex;
+  gap: 0 24px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.source-difference li {
+  align-items: center;
+}
+.trace section + section {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 22px;
+  padding-block-start: 22px;
+}
+.trace-label,
+.trace dl > div {
+  display: flex;
+  gap: 3px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.trace-label .outcome {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.trace-deadline {
+  background: var(--subtle);
+  padding: 10px 12px;
+  margin-block: 8px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.trace dl {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.trace dl > div + div {
+  margin-top: 8px;
+}
+.trace dl > .trace-stamp {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.trace dt {
+  color: var(--muted);
+}
+.trace time,
+.trace code {
+  display: block;
+}
+.trace code {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-align: start;
+  unicode-bidi: isolate;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.trace-change {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 0.8125rem;
+  border-radius: 4px;
+  color: #88300b;
+  background: #fff0dd;
+}
