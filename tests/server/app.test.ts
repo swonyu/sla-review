@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -288,6 +288,35 @@ test('history survives reopening and returns the newest 20 reviews without losin
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a partial restore cannot replace a saved review with a fresh sample', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'sla-restore-'));
+  const dataDir = join(root, 'database');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await t.test('save and close', async (writer) => {
+    const { save } = await start(writer, dataDir);
+    assert.equal((await save(submission)).status, 201);
+  });
+
+  // Hold back one file at a time from this closed test database.
+  for (const file of ['PG_VERSION', 'global/pg_control']) {
+    const original = join(dataDir, file);
+    const held = join(root, 'held');
+    await rename(original, held);
+    await assert.rejects(
+      createApp({ dataDir }).then((app) => app.close()),
+      /SLA_DATA_DIR.*restore/i,
+    );
+    await assert.rejects(stat(original), { code: 'ENOENT' });
+    await rename(held, original);
+  }
+  await t.test('the complete restore still opens', async (reader) => {
+    const { read } = await start(reader, dataDir);
+    const { report } = await read(submission.period);
+    assert.equal(report?.summary.revision, 1);
+    assert.equal(report?.reviews[0].note, submission.note);
+  });
 });
 
 test('GraphQL limits the request to one bounded read operation', async (t) => {

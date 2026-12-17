@@ -82,6 +82,12 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). The app stores its local database in `.data/` and retains every revision. Use `PORT` or `SLA_DATA_DIR` to change these defaults. Keep the directory on a local disk. A second server cannot safely use it at the same time.
 
+## Can a restore lose a review?
+
+Run `npm run -s drill` after `npm ci`. The [recovery drill](scripts/drill.ts) opens a temporary database, saves a review and assignment over REST, and checks that a stale edit returns HTTP 409. It closes the database before copying it. With `PG_VERSION` missing, startup must stop before an empty database can replace the missing history.
+
+The drill then restores that file and reads the copy through GraphQL. It checks the review and assignment separately from the SHA-256 digest of the 100-ticket June export. The digest should match a fresh download from the demo. The drill takes no arguments and ignores `SLA_DATA_DIR` and `PORT`. [Recovery steps and limits](docs/engineering.md#restoring-a-local-copy)
+
 ## Try a different dataset
 
 After `npm ci`, use the [July input](examples/july.json) to produce a new report in a separate in-memory database. This never changes the local app.

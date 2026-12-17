@@ -15,8 +15,9 @@
     "test": "tsx --test tests/server/*.test.ts tests/evidence/*.test.mjs",
     "test:browser": "playwright test",
     "build:demo": "tsx scripts/demo.ts",
-    "check": "npm run build && npm test && npm run build:demo && npm run test:browser",
+    "check": "npm run build && npm test && npm run drill && npm run build:demo && npm run test:browser",
     "verify": "node scripts/verify.mjs",
+    "drill": "node --import tsx scripts/drill.ts",
     "reconcile": "tsx scripts/reconcile.ts",
     "format:check": "prettier --check src scripts tests *.ts *.html *.json"
   },

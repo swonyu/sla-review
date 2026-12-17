@@ -136,6 +136,18 @@ Both file readers require valid UTF-8 and reject repeated field names. The [synt
 
 The checker uses an explicit field list. Unexpected fields, invalid outcomes or a changed total fail the check. The page’s content security policy disallows fetch requests. [Browser tests](../tests/browser/verify.spec.ts) download actual monthly exports, disconnect the browser and check those files locally. They also cover malformed and oversized files, keyboard focus in Arabic and English, and returning to the example while a file read is pending. A matching file can still be incomplete or fabricated. Authenticity needs a trusted upstream snapshot or signature.
 
+## Restoring a local copy
+
+For a practice run, use `npm run -s drill` after installing dependencies. The [drill](../scripts/drill.ts) works in a fresh temporary directory and removes it on completion or a handled interruption. A force quit can leave temporary sample files. It withholds a file **only from the test copy**.
+
+1. Stop the server before copying the entire data directory. Keep the original intact. An exported report omits reviews and assignments and cannot restore them.
+2. Restore the complete folder to a separate local path. Set `SLA_DATA_DIR` to that copy and start the same build. Starting a server can run migrations and seed missing sample IDs.
+3. If startup reports a missing or empty `PG_VERSION` or `global/pg_control`, stop. Check the path and recopy from an intact backup. Never invent the missing file or initialize over a damaged store. The [startup check](../src/server/app.ts) catches these two partial copies. It cannot detect every damaged file or distinguish a newly created empty folder from an intended restore.
+4. Compare the last recorded revision, decision, note and any assignment with a known checkpoint. Export the same month and compare its digest with the earlier file from the same build. A matching export alone says nothing about review history.
+5. If any comparison fails, keep the suspect copy separate. Stop the server and return to the untouched original if it is known to be healthy. Otherwise leave the service stopped until an intact backup is available.
+
+[Partial restore test](../tests/server/app.test.ts) · [Competing process test](../tests/server/ownership.test.ts) · [Review and assignment rollback](../tests/server/followUp.test.ts)
+
 ## Failure modes and limits
 
 - **Data ownership.** A second process opening the same PGlite files could lose a review. The local server holds a SQLite exclusive lock on `.sla-review.sqlite` inside the resolved data directory before opening PostgreSQL. SQLite stores no tickets. Keep that file in place while the app runs. Some Node versions print an experimental SQLite warning. The [ownership test](../tests/server/ownership.test.ts) checks a second process and a directory alias.

@@ -1,4 +1,5 @@
-import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { mkdir, readdir, readFile, realpath } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import { queryReports, writeReview } from './api.js';
@@ -90,9 +91,22 @@ async function lockDirectory(path: string) {
   await mkdir(path, { recursive: true });
   const directory = await realpath(path);
   const { DatabaseSync } = await import('node:sqlite');
-  const lock = new DatabaseSync(join(directory, '.sla-review.sqlite'));
+  const sidecar = '.sla-review.sqlite';
+  const lock = new DatabaseSync(join(directory, sidecar));
   try {
     lock.exec('BEGIN EXCLUSIVE');
+    // PGlite initializes a fresh cluster when PG_VERSION is missing, even after a partial restore.
+    const lockFiles = [sidecar, sidecar + '-journal'];
+    if ((await readdir(directory)).some((name) => !lockFiles.includes(name))) {
+      for (const name of ['PG_VERSION', 'global/pg_control']) {
+        const entry = statSync(join(directory, name), { throwIfNoEntry: false });
+        if (!entry?.isFile() || !entry.size) {
+          throw new Error(
+            `SLA_DATA_DIR lacks a valid ${name}. Restore a complete backup or use an empty directory.`,
+          );
+        }
+      }
+    }
   } catch (error) {
     lock.close();
     if (

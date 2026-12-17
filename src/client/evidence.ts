@@ -49,8 +49,12 @@ export function downloadEvidence(report: Report) {
   downloadJson(`sla-review-${report.summary.period}.json`, evidenceFor(report));
 }
 
+export function jsonText(value: unknown) {
+  return JSON.stringify(value, null, 2) + '\n';
+}
+
 export function downloadJson(name: string, value: unknown) {
-  const file = new Blob([JSON.stringify(value, null, 2) + '\n'], {
+  const file = new Blob([jsonText(value)], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(file);
