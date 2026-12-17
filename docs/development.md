@@ -92,7 +92,9 @@ npm run check
 
 The [browser tests](../tests/browser) exercise English and Arabic, keyboard navigation, narrow windows, print styles, review conflicts and local file checks. Selected screens also run axe checks. Print emulation does not inspect every PDF layout or printer. Automated scans cover only the states exercised.
 
-[GitHub Actions](https://github.com/swonyu/sla-review/actions/workflows/verify.yml) uses Ubuntu 24.04 and the two Node versions above. The [workflow](../.github/workflows/verify.yml) runs formatting, builds, server and evidence checks, the drill, both integration typechecks, MongoDB reader unit tests, native PostgreSQL concurrency and **Chromium** for both editions. Run the full root check locally for Firefox and WebKit too.
+[GitHub Actions](https://github.com/swonyu/sla-review/actions/workflows/verify.yml) uses Ubuntu 24.04. On both Node versions, the [workflow](../.github/workflows/verify.yml) runs formatting, builds, server and evidence checks, the drill, both integration typechecks, MongoDB reader unit tests, native PostgreSQL concurrency and **Chromium** for both editions. Run the full root check locally for Firefox and WebKit too.
+
+The separate **MongoDB to PostgreSQL (July replay)** job uses Node.js 26.15.1 and MongoDB 8.0.40. It checks the [query plan](../integrations/mongodb/README.md#read-the-query-plan) on synthetic data and compares the PGlite export with the [July report](../examples/july-report.json) byte for byte. A successful replay adds the document counts and SLA result to the run summary.
 
 ### Optional database and performance checks
 

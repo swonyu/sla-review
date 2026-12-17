@@ -2,6 +2,8 @@
 
 Which month gets a ticket closed at 21:00 UTC on June 30? In Riyadh it’s midnight on July 1. The [reader](src/reader.ts) includes that ticket, excludes the first instant of August and sends the results to [PostgreSQL](../../scripts/reconcile.ts) for the SLA calculation.
 
+[Open the Verify runs](https://github.com/swonyu/sla-review/actions/workflows/verify.yml) and look for **MongoDB to PostgreSQL (July replay)**. When the live checks pass, the run summary shows how many documents MongoDB examined and how many tickets met the deadline. The [workflow](../../.github/workflows/verify.yml) checks the SHA-256 of the MongoDB 8.0.40 package before unpacking it in the Ubuntu 24.04 runner’s temporary directory. It uses Node.js 26.15.1.
+
 ## Run it
 
 Use Node.js 22.14 or later. For the live test and replay, put `mongod` from [MongoDB Community Server](https://www.mongodb.com/try/download/community) on your PATH. The example was tested with MongoDB 8.0.40 on macOS arm64. Start in the repository root.
@@ -16,7 +18,7 @@ npm run test:live
 npm run replay
 ```
 
-The first five commands work without a database server. Each of the last two starts its own local instance. No account, connection string, background service or production database is needed.
+The first five commands work without a database server. Each of the last two starts its own local MongoDB instance and runs PostgreSQL in memory with PGlite. No account, connection string, background service or production database is needed.
 
 ## Read the query plan
 
