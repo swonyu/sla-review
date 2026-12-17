@@ -4,7 +4,7 @@
 
 **The June report says 85%. The service agreement says 92.4%.** Both count the same 85 on-time resolutions. The report includes all 100 closed tickets. The agreement excludes eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
-[Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
+[Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [90,000 rows, one missing ticket](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
 

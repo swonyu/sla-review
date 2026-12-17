@@ -7,6 +7,7 @@ import { quarterSchema } from '../../../src/server/quarters.js';
 import type { FollowUp, Review } from '../../../src/shared/contract.js';
 import { store } from '../src/store.js';
 import { withServer } from '../src/temporary.js';
+import { checkExport } from './snapshot.js';
 
 const snapshot = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
 const june = '2026-06';
@@ -213,6 +214,8 @@ try {
     await checkRollback(writer, reader);
     signal.throwIfAborted();
     await raceWriters(clients);
+    signal.throwIfAborted();
+    await checkExport(reader, writer, signal);
   });
 } catch (error) {
   if (!(error instanceof Interrupted)) throw error;

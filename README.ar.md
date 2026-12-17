@@ -4,7 +4,7 @@
 
 **هل حقق الفريق مستهدف يونيو البالغ 90%؟** بحسب التقرير، حُلّت 85 تذكرة من أصل 100 ضمن المهلة. تستثني اتفاقية مستوى الخدمة ثماني تذاكر ملغاة. يبقى عدد التذاكر التي حُلّت ضمن المهلة 85، وينخفض عدد التذاكر المشمولة إلى 92. بذلك ترتفع النسبة من **85% إلى 92.4%** ويتحقق المستهدف.
 
-[نتيجة الربع الثاني](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [جرّب قاعدة](https://swonyu.github.io/sla-review/#policy/2026-05) · [تحقّق من بلاغ يوليو](https://swonyu.github.io/sla-review/verify.html#incident) · [افحص ملفًا](https://swonyu.github.io/sla-review/verify.html) · [نتائج البناء والاختبارات](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
+[نتيجة الربع الثاني](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [جرّب قاعدة](https://swonyu.github.io/sla-review/#policy/2026-05) · [تحقّق من بلاغ يوليو](https://swonyu.github.io/sla-review/verify.html#incident) · [افحص ملفًا](https://swonyu.github.io/sla-review/verify.html) · [90,000 صف وتذكرة مفقودة](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [نتائج البناء والاختبارات](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
 
 [![مقارنة نسبة التقرير بنسبة الالتزام بالاتفاقية مع سجل التذاكر وحالة كل تذكرة](docs/overview-ar.png)](https://swonyu.github.io/sla-review/)
 
