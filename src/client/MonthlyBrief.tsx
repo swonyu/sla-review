@@ -1,5 +1,5 @@
 import type { Report, Ticket } from '../shared/contract';
-import { useCopy } from './locale';
+import { arabicTickets, useCopy } from './locale';
 import mark from './mark.svg';
 import './monthlyBrief.css';
 
@@ -109,12 +109,18 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
           <div>
             {t('Reported', 'حسب التقرير')}
             <bdi dir="ltr">{reportedPct?.toFixed(1)}%</bdi>
-            {t(`${onTime} of ${total} closed`, `${onTime} من ${total} تذكرة مغلقة`)}
+            {t(
+              `${onTime} of ${total} closed`,
+              `${onTime} من ${arabicTickets(total, 'مغلقة', 'oblique')}`,
+            )}
           </div>
           <div className={meetsTarget ? 'acknowledged' : 'flagged'}>
             {t('Per SLA', 'حسب الاتفاقية')}
             <bdi dir="ltr">{adjustedPct?.toFixed(1)}%</bdi>
-            {t(`${onTime} of ${eligible} eligible`, `${onTime} من ${eligible} تذكرة مشمولة`)}
+            {t(
+              `${onTime} of ${eligible} eligible`,
+              `${onTime} من ${arabicTickets(eligible, 'مشمولة', 'oblique')}`,
+            )}
           </div>
           <div>
             <h2>
@@ -130,12 +136,7 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
         </div>
       )}
       <section>
-        <h2>
-          {t(
-            `${total} closed tickets`,
-            total <= 10 ? `${total} تذاكر مغلقة` : `${total} تذكرة مغلقة`,
-          )}
-        </h2>
+        <h2>{t(`${total} closed tickets`, arabicTickets(total, 'مغلقة'))}</h2>
         <div className="brief-tickets">
           {eligible > 0 && (
             <div className="legend brief-grid" aria-hidden="true">

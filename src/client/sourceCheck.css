@@ -1,11 +1,14 @@
 .check-mode {
   display: flex;
-  gap: clamp(10px, 3vw, 28px);
+  flex-wrap: wrap;
+  row-gap: 0;
+  column-gap: clamp(10px, 3vw, 28px);
   border-bottom: 1px solid var(--line);
   padding-top: 14px;
 }
 .check-mode a {
   display: flex;
+  min-height: 44px;
   align-items: center;
   padding-block: 12px;
   font-weight: 650;

@@ -62,6 +62,12 @@ eachBuild((_mode, base) => {
       await expect(page.locator('html')).toHaveAttribute('dir', dir);
       await toggle.press('Enter');
       await expectOmission(result);
+      if (dir === 'rtl') {
+        await expect(result.locator('[data-side]')).toContainText([
+          '9 من أصل 10 تذاكر مشمولة',
+          '8 من أصل 9 تذاكر مشمولة',
+        ]);
+      }
       await expect(result).toBeFocused();
       const missing = dir === 'rtl' ? /تذاكر لم تظهر/ : /Missing from export/;
       await expect(result.getByRole('heading', { name: missing })).toBeVisible();
@@ -154,6 +160,26 @@ eachBuild((_mode, base) => {
         await page.locator('#language').click();
       }
       await page.locator('#clear-pair').click();
+    }
+  });
+
+  test('an unfinished comparison never enters the example or a fresh comparison', async ({
+    page,
+  }) => {
+    await page.goto(base() + '/verify.html#source');
+    await page.locator('#choose-pair').click();
+    await page.locator('#source-file').setInputFiles(source);
+    const finish = await delayOmittedFile(page);
+    await page.locator('#check-incident').click();
+    await page.locator('input[value=utc]').check();
+    await finish();
+    await expect(page.locator('#trial')).toHaveAttribute('data-result', 'mixed');
+    await expect(page.locator('#handover-file')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#source-result')).toHaveAttribute('data-status', 'match');
+    await page.locator('#choose-pair').click();
+    for (const selector of ['#source-file', '#evidence-file']) {
+      await expect(page.locator(selector)).toHaveValue('');
     }
   });
 

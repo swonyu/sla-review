@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useTrace } from './useTrace';
 import { ChevronRight, CircleAlert, CircleCheck } from 'lucide-react';
 import type { VerifiedSummary } from '../../scripts/audit.mjs';
 import { TracePanel } from './TracePanel';
 import type { inspectBytes, SourceField } from '../../scripts/compare.mjs';
-import { useCopy } from './locale';
+import { arabicTickets, useCopy } from './locale';
 
 function Side({ side, value }: { side: 'source' | 'evidence'; value: VerifiedSummary }) {
   const { t, month } = useCopy();
@@ -27,7 +27,9 @@ function Side({ side, value }: { side: 'source' | 'evidence'; value: VerifiedSum
           <p>
             {t(
               `${onTime} of ${eligible} eligible on time`,
-              `أُغلقت ${onTime} من أصل ${eligible} تذكرة مشمولة ضمن المهلة`,
+              eligible <= 2
+                ? `${arabicTickets(eligible, 'مشمولة')} · ضمن المهلة ${onTime}`
+                : `أُغلقت ${onTime} من أصل ${arabicTickets(eligible, 'مشمولة')} ضمن المهلة`,
             )}
           </p>
           <p className={meetsTarget ? 'acknowledged' : 'flagged'}>
@@ -103,36 +105,7 @@ function DifferenceGroup({
 }
 
 export function SourceResult({ comparison, detail }: ReturnType<typeof inspectBytes>) {
-  const [selected, select] = useState<string | null>(null);
-  // Browser Back closes the detail before leaving the comparison. Only the view
-  // marker enters history. File selections and IDs live in this component.
-  const lastId = useRef<string | null>(null);
-  useEffect(() => {
-    // A later Forward must never reuse the last selection on a different pair.
-    lastId.current = null;
-    function onTravel(event: PopStateEvent) {
-      select(event.state?.slaTrace ? lastId.current : null);
-    }
-    window.addEventListener('popstate', onTravel);
-    return () => window.removeEventListener('popstate', onTravel);
-  }, [detail]);
-
-  function open(id: string) {
-    try {
-      history.pushState({ slaTrace: true }, '');
-      lastId.current = id;
-    } catch {
-      // An embedded browser can restrict history. Escape and Close still work.
-      lastId.current = null;
-    }
-    select(id);
-  }
-
-  function close() {
-    if (lastId.current && history.state?.slaTrace) history.back();
-    else select(null);
-  }
-
+  const { selected, open, close } = useTrace(detail);
   const ticket = selected ? detail(selected) : null;
   const { t } = useCopy();
   const { source, evidence, status, missing, extra, changed, unchanged } = comparison;
@@ -146,7 +119,7 @@ export function SourceResult({ comparison, detail }: ReturnType<typeof inspectBy
             {matches
               ? t('Every ticket matches', 'تطابقت جميع التذاكر')
               : missing.length === 1 && !extra.length && !changed.length
-                ? t('One ticket is missing from the export', 'تنقص الملف المصدّر تذكرة واحدة')
+                ? t('One ticket is missing from the export', 'تذكرة واحدة مفقودة من الملف المصدّر')
                 : t('The records differ', 'يوجد اختلاف بين الملفين')}
           </h2>
           <p>

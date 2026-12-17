@@ -1266,3 +1266,14 @@ footer a {
     overflow: visible;
   }
 }
+
+/* The width available to the grid also depends on the score beside it. */
+@container tiles (width < 476px) {
+  .matrix {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .matrix button {
+    aspect-ratio: auto;
+    height: 26px;
+  }
+}

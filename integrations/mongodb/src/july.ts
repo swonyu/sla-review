@@ -3,13 +3,18 @@ import { readFile } from 'node:fs/promises';
 import type { Collection, Db } from 'mongodb';
 import { readSource } from '../../../scripts/audit.mjs';
 import { compareBytes } from '../../../scripts/compare.mjs';
+import {
+  augustStart,
+  julyControls,
+  julyStart,
+  sampleClosure,
+} from '../../../scripts/july-fixture.js';
 import { reconcile } from '../../../scripts/reconcile.js';
 import { jsonText } from '../../../src/client/evidence.js';
 import { closureQuery, readClosures, type SourceTicket } from './reader.js';
 
-// Match July 2026 in Riyadh. Both bounds refer to local midnight.
-const from = new Date('2026-07-01T00:00:00+03:00');
-const until = new Date('2026-08-01T00:00:00+03:00');
+const from = new Date(julyStart);
+const until = new Date(augustStart);
 const sample = (name: string) => readFile(new URL('../../../examples/' + name, import.meta.url));
 
 function asDocument(row: SourceTicket) {
@@ -23,21 +28,16 @@ function asDocument(row: SourceTicket) {
 }
 
 function controls() {
-  // Adjacent closures catch both a one-millisecond error and an inclusive upper bound.
-  function row(id: string, when: number) {
-    return asDocument({
-      id,
-      openedAt: new Date(when - 60000).toISOString(),
-      closedAt: new Date(when).toISOString(),
-      limitMinutes: 60,
-      cancelled: false,
-    });
-  }
-  const documents = [row('T-2606-999', from.getTime() - 1), row('T-2608-001', until.getTime())];
+  const documents = julyControls().map(asDocument);
   for (let month = 1; month <= 8; month++) {
     for (let n = 1; n <= 500; n++) {
       documents.push(
-        row(`T-250${month}-${String(n).padStart(3, '0')}`, Date.UTC(2025, month - 1, 1, 0, n)),
+        asDocument(
+          sampleClosure(
+            `T-250${month}-${String(n).padStart(3, '0')}`,
+            Date.UTC(2025, month - 1, 1, 0, n),
+          ),
+        ),
       );
     }
   }

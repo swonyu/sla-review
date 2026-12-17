@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L64) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L64) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -27,9 +27,13 @@ Resolving one late ticket in time would have been enough (116 of 128). Adding a 
 
 ## What if the report leaves out a ticket?
 
-[Compare July with the source](https://swonyu.github.io/sla-review/verify.html#source) and choose **Omit midnight ticket**. The export still adds up. But `T-2607-001` closed at 21:00 UTC on June 30, exactly midnight on July 1 in Riyadh. Grouping by UTC would lose that on-time ticket. The month drops from **9 of 10 (90.0%)** to **8 of 9 (88.9%)** and misses the target.
+[Investigate the July incident](https://swonyu.github.io/sla-review/verify.html#incident). The export shows **8 of 9 on time (88.9%)**. The source shows **9 of 10 (90.0%)**. Inspect `T-2607-001`. Its closing time was exactly the deadline, at midnight on July 1 in Riyadh.
 
-Select the missing ticket to check the original UTC times and the date in Riyadh. In the July example you can download the source and either export. Choose **Restore ticket** to compare the complete export again. For your own test files, the page only displays the differences. Nothing is written back.
+Try three ways to select July from the same records. Excluding midnight reproduces the gap. Use UTC and the row count looks right, but an August ticket replaces the missing one. Include midnight in Riyadh and all 11 records match. One cancellation stays outside the rate.
+
+Download a handover in English and Arabic or print the result. Keep the original export on hold until the reporting team checks which query actually ran. The [cutoff test](src/client/incident.ts) explains one way to reproduce the problem. It cannot identify the cause on its own.
+
+[Compare the files yourself](https://swonyu.github.io/sla-review/verify.html#source). Choose **Omit midnight ticket** or **Restore ticket** and download the source and either export. You can also use local files. The comparison runs in your browser.
 
 Try both files with Node.js from the repository root. No package installation is needed.
 

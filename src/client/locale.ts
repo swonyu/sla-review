@@ -19,6 +19,23 @@ export function initialLanguage(): Language {
   return navigator.language.startsWith('ar') ? 'ar' : 'en';
 }
 
+// Use the oblique dual after a preposition or as the object of a verb.
+export function arabicTickets(
+  n: number,
+  adjective: '' | 'مشمولة' | 'مغلقة' | 'ملغاة' = '',
+  form: 'subject' | 'oblique' = 'subject',
+) {
+  const suffix = adjective ? ' ' + adjective : '';
+  if (n === 0) return adjective ? `عدد التذاكر ال${adjective} 0` : 'عدد التذاكر 0';
+  if (n === 1) return `تذكرة${suffix} واحدة`;
+  if (n === 2) {
+    const ending = form === 'oblique' ? 'تين' : 'تان';
+    return 'تذكر' + ending + (adjective ? suffix.slice(0, -1) + ending : '');
+  }
+  const last = n % 100;
+  return `${n} ${last >= 3 && last <= 10 ? 'تذاكر' : 'تذكرة'}${suffix}`;
+}
+
 export function useCopy() {
   const language = useContext(LanguageContext);
   const ar = language === 'ar';
@@ -30,6 +47,8 @@ export function useCopy() {
   const month = (period: string) =>
     date(period + '-01T00:00:00Z', { month: 'long', year: 'numeric' });
   const day = (instant: string) => date(instant, { day: 'numeric', month: 'short' });
+  const dayUtc = (instant: string) =>
+    date(instant, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const dateWithYear = (instant: string) =>
     date(instant, { day: 'numeric', month: 'short', year: 'numeric' });
   const time = (instant: string) =>
@@ -42,5 +61,5 @@ export function useCopy() {
   const minutes = (n: number) => t(`${n} min`, `${n} د`);
   const decision = (value: Decision) =>
     value === 'flagged' ? t('Flagged', 'تحتاج إلى متابعة') : t('Acknowledged', 'تمت المراجعة');
-  return { t, ar, month, day, dateWithYear, time, outcomes, minutes, decision };
+  return { t, ar, month, day, dayUtc, dateWithYear, time, outcomes, minutes, decision };
 }

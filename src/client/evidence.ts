@@ -57,6 +57,10 @@ export function downloadJson(name: string, value: unknown) {
   const file = new Blob([jsonText(value)], {
     type: 'application/json',
   });
+  downloadFile(name, file);
+}
+
+export function downloadFile(name: string, file: Blob) {
   const url = URL.createObjectURL(file);
   const anchor = document.createElement('a');
   anchor.href = url;

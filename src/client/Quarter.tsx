@@ -1,5 +1,5 @@
 import type { Quarter } from '../shared/contract';
-import { useCopy } from './locale';
+import { arabicTickets, useCopy } from './locale';
 import './quarter.css';
 
 function Fraction({ count, total }: { count: number; total: number }) {
@@ -44,7 +44,9 @@ export function QuarterBreakdown({ value }: { value: Quarter }) {
             {t('eligible tickets on time.', 'من التذاكر المشمولة حُلّت ضمن المهلة.')}{' '}
             {t(
               `${value.cancelled} of ${value.total} were cancelled and excluded.`,
-              `استُبعدت ${value.cancelled} تذكرة ملغاة من أصل ${value.total}.`,
+              value.cancelled === 0
+                ? `عدد التذاكر الملغاة 0 من أصل ${value.total}.`
+                : `استُبعدت ${arabicTickets(value.cancelled, 'ملغاة')} من أصل ${value.total}.`,
             )}
           </p>
           {meetsTarget === null || targetPct === null ? (

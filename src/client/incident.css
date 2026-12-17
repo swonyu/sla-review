@@ -1,0 +1,264 @@
+.case-title,
+.case-handover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.case-title {
+  padding-block: 22px 18px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.case-title p,
+.case-finding p,
+.case-handover p,
+.case-tools small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.case-evidence,
+.case-trial {
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: var(--pad);
+  align-items: center;
+}
+.case-evidence,
+.case-trial,
+.case-handover {
+  padding: 22px var(--pad);
+}
+.case-trial,
+.case-handover {
+  border-block-start: 1px solid var(--line);
+}
+.case-findings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
+}
+.case-finding {
+  min-width: 0;
+}
+.case-finding + .case-finding {
+  border-inline-start: 1px solid var(--line);
+}
+.case-finding h2 {
+  font-size: 1rem;
+}
+.case-finding strong {
+  display: grid;
+  gap: 3px;
+  font-size: clamp(2rem, 4.3vw, 2.75rem);
+  margin-block: 8px;
+  line-height: 1.25;
+  color: var(--accent);
+}
+.case-finding strong bdi {
+  letter-spacing: -0.045em;
+}
+.case-finding strong span,
+#trial h2,
+.case-gap time,
+.case-local {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.case-finding strong span {
+  justify-content: center;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.case-finding[data-target='missed'] strong {
+  color: var(--alert);
+}
+.case-gap {
+  padding-inline-start: 4px;
+}
+.case-gap time {
+  font-size: 0.9375rem;
+  margin-block: 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  flex-wrap: wrap;
+}
+.case-gap button {
+  min-height: 44px;
+  font-size: 0.9375rem;
+  color: var(--accent);
+  margin-bottom: -8px;
+}
+.case-gap button:hover,
+#trial summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.case-gap p,
+#trial p,
+.case-trial label {
+  font-size: 0.9375rem;
+}
+.case-trial fieldset {
+  margin: 0;
+}
+.case-trial legend {
+  font-size: 1.1875rem;
+  padding-bottom: 10px;
+}
+.case-trial label {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.case-trial label:has(:checked) {
+  font-weight: 650;
+  color: var(--accent);
+}
+#trial {
+  background: var(--alert-surface);
+  border-radius: 12px;
+  padding: 18px 22px 8px;
+  color: var(--body);
+  min-width: 0;
+}
+#trial[data-result='verified'] {
+  background: var(--success-surface);
+}
+#trial h2 {
+  color: var(--alert);
+  font-size: 1.0625rem;
+}
+#trial[data-result='verified'] h2 {
+  color: var(--accent);
+}
+#trial p {
+  margin-block: 6px 10px;
+  max-width: 49ch;
+}
+#trial summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 11px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+#trial code {
+  display: block;
+  margin-block: 0 12px;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.case-handover p {
+  max-width: 63ch;
+  margin-top: 5px;
+}
+.case-tools {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto auto;
+  flex-shrink: 0;
+}
+.case-tools small {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+@container page (width < 48rem) {
+  .case-title {
+    align-items: start;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+  .case-evidence,
+  .case-trial {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .case-gap {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .case-handover {
+    display: grid;
+    gap: 14px;
+  }
+}
+@container page (width < 26rem) {
+  .case-handover,
+  .case-evidence,
+  .case-trial {
+    padding: 16px 14px;
+  }
+  .case-finding strong {
+    font-size: 1.875rem;
+  }
+  .case-gap time,
+  .case-local {
+    font-size: 0.8125rem;
+    gap: 4px;
+  }
+  #trial {
+    padding-inline: 14px;
+  }
+  .case-tools button {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}
+@container page (width < 17.5rem) {
+  .case-findings,
+  .case-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .case-finding + .case-finding {
+    border-inline-start: none;
+  }
+}
+#trial .filter-print {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body:has(.incident)
+    :is(.masthead, .skip-content, .check-mode, .proof-footer, dialog, .case-tools, #trial summary) {
+    display: none;
+  }
+  .wrap.proof:has(.incident) {
+    width: 100%;
+    container-type: normal;
+  }
+  .incident {
+    --pad: 6mm;
+    font-size: 11pt;
+  }
+  .case-evidence,
+  .case-trial,
+  .case-handover {
+    padding-block: 6mm;
+    break-inside: avoid;
+  }
+  .case-gap button {
+    pointer-events: none;
+    min-height: 0;
+    margin-block: 8px 0;
+  }
+  .case-gap button svg,
+  .case-trial label:not(:has(:checked)),
+  .case-trial input {
+    display: none;
+  }
+  #trial {
+    padding: 0;
+  }
+  #trial details {
+    display: none;
+  }
+  #trial .filter-print {
+    display: block;
+    margin-block: 10px 0;
+  }
+}

@@ -139,11 +139,11 @@ export function PolicyResult({ summary, policy, impact, tryLimit, children }: Pr
       {children}
       {nearest.length > 0 && (
         <section className="rule-list" id="policy-nearest">
-          <h3>{t('Closest missed deadlines', 'أقرب التذاكر إلى المهلة')}</h3>
+          <h3>{t('Closest missed deadlines', 'أقل التذاكر تأخرًا')}</h3>
           <p>
             {t(
               'How much earlier each ticket would have needed to close under the simulated rule.',
-              'الوقت الذي كان يلزم توفيره لإغلاق كل تذكرة ضمن المهلة في المحاكاة.',
+              'لو أُغلقت كل تذكرة أبكر بالمدة الموضحة، لاحتُسبت ضمن المهلة في المحاكاة.',
             )}
           </p>
           <TicketList>

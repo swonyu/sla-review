@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CircleCheck, CircleMinus, CircleX, MousePointer2 } from 'lucide-react';
 import type { Outcome, Report, Summary, Ticket } from '../shared/contract';
-import { latinDigits, useCopy } from './locale';
+import { arabicTickets, latinDigits, useCopy } from './locale';
 import { TicketLog } from './TicketLog';
 import { TicketPanel } from './TicketPanel';
 
@@ -112,7 +112,7 @@ function Comparison({ summary, showCancelled }: { summary: Summary; showCancelle
       <p className="fraction">
         {t(
           `${onTime} of ${eligible} eligible tickets on time`,
-          `حُلّت ${onTime} من ${eligible} تذكرة ضمن المهلة`,
+          `حُلّت ${onTime} من ${arabicTickets(eligible, '', 'oblique')} ضمن المهلة`,
         )}
       </p>
       <div className="score-basis">
@@ -133,7 +133,10 @@ function Comparison({ summary, showCancelled }: { summary: Summary; showCancelle
               aria-controls="ticket-log"
               onClick={showCancelled}
             >
-              {t(`${cancelled} cancelled tickets`, `${cancelled} تذاكر ملغاة`)}
+              {t(
+                `${cancelled} cancelled ${cancelled === 1 ? 'ticket' : 'tickets'}`,
+                arabicTickets(cancelled, 'ملغاة', 'oblique'),
+              )}
             </button>
             .
           </p>
@@ -182,8 +185,8 @@ function Matrix({ tickets, counts, matches, open, select }: MatrixProps) {
       <div className="matrix-caption">
         <h2 id="ticket-map">
           {t(
-            `${tickets.length} tickets`,
-            tickets.length <= 10 ? `${tickets.length} تذاكر` : `${tickets.length} تذكرة`,
+            `${tickets.length} ${tickets.length === 1 ? 'ticket' : 'tickets'}`,
+            arabicTickets(tickets.length),
           )}
         </h2>
         {preview ? (

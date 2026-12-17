@@ -15,6 +15,7 @@ import july from '../../examples/july-report.json';
 import './verify.css';
 import { Mismatch, type Failure } from './EvidenceIssue';
 import { SourceCheck } from './SourceCheck';
+import { JulyIncident } from './JulyIncident';
 
 type Result = { summary: VerifiedSummary } | { error: Failure };
 type State =
@@ -305,8 +306,50 @@ function Boundary({ changed }: { changed: boolean }) {
   );
 }
 
-function VerifyPage({ toggleLanguage, compare }: { toggleLanguage: () => void; compare: boolean }) {
+const checks = {
+  export: {
+    title: {
+      en: 'Verify an export · SLA Review',
+      ar: 'التحقّق من ملف التقرير · مراجعة مستوى الخدمة',
+    },
+    component: SingleCheck,
+    code: 'scripts/audit.mjs',
+  },
+  source: {
+    title: {
+      en: 'Compare with source · SLA Review',
+      ar: 'المطابقة مع السجل الأصلي · مراجعة مستوى الخدمة',
+    },
+    component: SourceCheck,
+    code: 'scripts/compare.mjs',
+  },
+  incident: {
+    title: { en: 'July incident · SLA Review', ar: 'بلاغ يوليو · مراجعة مستوى الخدمة' },
+    component: JulyIncident,
+    code: 'src/client/incident.ts',
+  },
+};
+
+type Mode = keyof typeof checks;
+function fromHash(): Mode {
+  if (location.hash === '#source') return 'source';
+  if (location.hash === '#incident') return 'incident';
+  return 'export';
+}
+
+function VerifyPage({ toggleLanguage, mode }: { toggleLanguage: () => void; mode: Mode }) {
   const { t } = useCopy();
+  const labels: Record<Mode, string> = {
+    export: t('Single export', 'فحص ملف'),
+    source: t('Compare files', 'مطابقة ملفين'),
+    incident: t('July incident', 'بلاغ يوليو'),
+  };
+  const method: Record<Mode, string> = {
+    export: t('Verification code', 'كود التحقّق'),
+    source: t('Comparison code', 'كود المطابقة'),
+    incident: t('Cutoff logic', 'كود تحديد الفترة'),
+  };
+  const { component: Check, code } = checks[mode];
   return (
     <>
       <Header toggleLanguage={toggleLanguage}>
@@ -321,25 +364,22 @@ function VerifyPage({ toggleLanguage, compare }: { toggleLanguage: () => void; c
       </Header>
       <main className="wrap proof" tabIndex={-1}>
         <nav className="check-mode" aria-label={t('Verification method', 'طريقة التحقّق')}>
-          <a id="check-export" href="#export" aria-current={!compare ? 'page' : undefined}>
-            {t('Single export', 'فحص ملف واحد')}
-          </a>
-          <a id="check-source" href="#source" aria-current={compare ? 'page' : undefined}>
-            {t('Compare with source', 'مطابقة مع السجل الأصلي')}
-          </a>
+          {(['export', 'source', 'incident'] as const).map((key) => (
+            <a
+              key={key}
+              id={'check-' + key}
+              href={'#' + key}
+              aria-current={mode === key ? 'page' : undefined}
+            >
+              {labels[key]}
+            </a>
+          ))}
         </nav>
-        {compare ? <SourceCheck /> : <SingleCheck />}
+        <Check />
       </main>
       <footer className="wrap proof-footer">
-        <a
-          href={
-            compare
-              ? 'https://github.com/swonyu/sla-review/blob/main/scripts/compare.mjs'
-              : 'https://github.com/swonyu/sla-review/blob/main/scripts/audit.mjs'
-          }
-          rel="noreferrer"
-        >
-          {compare ? t('Comparison code', 'كود المطابقة') : t('Verification code', 'كود التحقّق')}
+        <a href={'https://github.com/swonyu/sla-review/blob/main/' + code} rel="noreferrer">
+          {method[mode]}
         </a>
         <a
           href="https://github.com/swonyu/sla-review/blob/main/src/server/database.ts#L34-L64"
@@ -354,27 +394,15 @@ function VerifyPage({ toggleLanguage, compare }: { toggleLanguage: () => void; c
 }
 
 function CheckRoute() {
-  const [compare, setCompare] = useState(() => location.hash === '#source');
+  const [mode, setMode] = useState(fromHash);
   useEffect(() => {
-    const readMode = () => setCompare(location.hash === '#source');
+    const readMode = () => setMode(fromHash());
     window.addEventListener('hashchange', readMode);
     return () => window.removeEventListener('hashchange', readMode);
   }, []);
   return (
-    <LocalizedApp
-      titles={
-        compare
-          ? {
-              en: 'Compare with source · SLA Review',
-              ar: 'المطابقة مع السجل الأصلي · مراجعة مستوى الخدمة',
-            }
-          : {
-              en: 'Verify an export · SLA Review',
-              ar: 'التحقّق من ملف التقرير · مراجعة مستوى الخدمة',
-            }
-      }
-    >
-      {(toggle) => <VerifyPage toggleLanguage={toggle} compare={compare} />}
+    <LocalizedApp titles={checks[mode].title}>
+      {(toggle) => <VerifyPage toggleLanguage={toggle} mode={mode} />}
     </LocalizedApp>
   );
 }
