@@ -10,7 +10,9 @@
 
 ## Investigate the result
 
-1. Choose **8 cancelled tickets** to see which records the agreement excludes. Open a ticket to inspect its timestamps and the reason for its classification.
+The report opens in dark mode. Use the sun or moon in the header to switch themes. The report and file checker remember the setting in the same browser when storage is available. Printouts use a white background.
+
+1. Choose **8 cancelled tickets** to see exactly what the agreement excludes. Select a ticket to inspect its deadline. Any count under the grid also opens the matching records.
 2. Choose **Compare months**. May still misses the target after the correction. April has no eligible tickets, so it gets no rate or verdict.
 3. Open June in two tabs. Save a review in one and try to save a different decision in the other. The second tab keeps your note and asks you to check the newer review.
 4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Review notes and assignments stay out of the export.
@@ -40,11 +42,11 @@ The first command exits with 0. The second prints `Missing from export T-2607-00
 
 ## Print the month
 
-Select the printer beside **Export evidence** and choose your browser’s PDF option. The [one-page brief](src/client/MonthlyBrief.tsx) includes the original percentages, target decision and closest missed deadlines in Riyadh time. April lists the cancellations instead. The printout covers the whole month. A search, a simulated rule and private review notes stay off the page.
+Select **Print** beside **Export evidence** and choose your browser’s PDF option. The [one-page brief](src/client/MonthlyBrief.tsx) includes the original percentages, target decision and closest missed deadlines in Riyadh time. April lists the cancellations instead. The printout covers the whole month. A search, a simulated rule and private review notes stay off the page.
 
 ## Who checks a disputed result?
 
-In June, choose **Review** and **Assign to a team**. Pick **Reporting**, **Check cancellation exclusions** and a due date. Enter a sample note and choose **Save assignment**. Close the history. The report now shows the team, task and due date.
+In June, choose **Record review** and **Assign to a team**. Pick **Reporting**, **Check cancellation exclusions** and a due date. Enter a sample note and choose **Save assignment**. Close the history. The report now shows the team, task and due date.
 
 Open **Review history** and choose **Update follow-up**. Change the assignment or select **Mark follow-up complete** and record the outcome. The history preserves both versions. The [follow-up rules](src/shared/followUp.ts) keep an open assignment from disappearing if another client submits a plain review. No one receives a message.
 

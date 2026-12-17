@@ -119,6 +119,21 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
 
   const latest = report?.reviews[0];
   const draft = drafts[period];
+  const compareButton = periods.length > 0 && (
+    <button
+      id="compare"
+      type="button"
+      disabled={!report}
+      className="tool"
+      aria-haspopup="dialog"
+      aria-label={t('Compare months', 'مقارنة الأشهر')}
+      title={t('Compare months', 'مقارنة الأشهر')}
+      onClick={() => setComparing('toolbar')}
+    >
+      <ChartNoAxesCombined />
+      <span>{t('Compare months', 'مقارنة الأشهر')}</span>
+    </button>
+  );
   return (
     <>
       <Header
@@ -138,84 +153,28 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
           <FileCheck2 />
           <span>{t('Verify export', 'تحقّق من ملف')}</span>
         </a>
-        {periods.length > 0 && (
-          <button
-            id="compare"
-            type="button"
-            className="language"
-            aria-haspopup="dialog"
-            aria-label={t('Compare months', 'مقارنة الأشهر')}
-            title={t('Compare months', 'مقارنة الأشهر')}
-            onClick={() => setComparing('toolbar')}
-            disabled={!report}
-          >
-            <ChartNoAxesCombined />
-            <span>{t('Compare months', 'مقارنة الأشهر')}</span>
-          </button>
-        )}
       </Header>
 
-      <main className="wrap">
-        <div className="toolbar">
-          <div className="page-title">
-            <h1>{t('On-time resolution', 'حل التذاكر ضمن المهلة')}</h1>
-            {periods.length > 0 && (
-              <label className="month">
-                <CalendarDays />
-                <select
-                  id="period"
-                  value={period}
-                  aria-label={t('Reporting period', 'شهر التقرير')}
-                  onChange={(event) => choosePeriod(event.target.value)}
-                >
-                  {periods.map((item) => (
-                    <option key={item.period} value={item.period}>
-                      {month(item.period)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
-            )}
-          </div>
-          {report && (
-            <div className="actions">
-              {latest && (
-                <span className={'last ' + latest.decision}>
-                  {latest.followUp && latest.decision === 'acknowledged'
-                    ? t('Follow-up completed', 'اكتملت المتابعة')
-                    : decision(latest.decision)}{' '}
-                  · {latest.revision}
-                </span>
-              )}
-              <button
-                type="button"
-                className="secondary"
-                id="test-policy"
-                aria-haspopup="dialog"
-                onClick={() => setTesting(true)}
+      <main className="wrap dashboard" tabIndex={-1}>
+        <div className="page-title">
+          <h1>{t('On-time resolution', 'حل التذاكر ضمن المهلة')}</h1>
+          {periods.length > 0 && (
+            <label className="month">
+              <CalendarDays />
+              <select
+                id="period"
+                value={period}
+                aria-label={t('Reporting period', 'شهر التقرير')}
+                onChange={(event) => choosePeriod(event.target.value)}
               >
-                <SlidersHorizontal />
-                {t('Test a rule', 'جرّب قاعدة')}
-              </button>
-              <ExportButton key={period} report={report} />
-              {!readOnly && report.summary.eligible > 0 && (
-                <button
-                  id="review"
-                  className="primary"
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => setReviewing(true)}
-                >
-                  <PencilLine />
-                  {draft
-                    ? t('Resume review', 'إكمال المراجعة')
-                    : latest
-                      ? t('Review history', 'سجل المراجعات')
-                      : t('Review', 'مراجعة')}
-                </button>
-              )}
-            </div>
+                {periods.map((item) => (
+                  <option key={item.period} value={item.period}>
+                    {month(item.period)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown />
+            </label>
           )}
         </div>
 
@@ -234,12 +193,56 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
             </button>
           </div>
         ) : !report ? (
-          <p className="notice" role="status">
+          <div className="notice loading">
             <LoaderCircle className="spinner" />
-            {t('Loading tickets…', 'جارٍ تحميل التذاكر…')}
-          </p>
+            <span role="status">{t('Loading tickets…', 'جارٍ تحميل التذاكر…')}</span>
+            {compareButton}
+          </div>
         ) : (
-          <Investigation key={period} report={report} />
+          <Investigation key={period} report={report}>
+            <div
+              className="report-tools"
+              role="group"
+              aria-label={t('Report actions', 'إجراءات التقرير')}
+            >
+              {compareButton}
+              <button
+                type="button"
+                className="tool"
+                id="test-policy"
+                aria-haspopup="dialog"
+                onClick={() => setTesting(true)}
+              >
+                <SlidersHorizontal />
+                {t('Test a rule', 'جرّب قاعدة')}
+              </button>
+              <ExportButton key={period} report={report} />
+              {latest && (
+                <span className={'last ' + latest.decision}>
+                  {latest.followUp && latest.decision === 'acknowledged'
+                    ? t('Follow-up completed', 'اكتملت المتابعة')
+                    : decision(latest.decision)}{' '}
+                  · {latest.revision}
+                </span>
+              )}
+              {!readOnly && report.summary.eligible > 0 && (
+                <button
+                  id="review"
+                  className="primary"
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setReviewing(true)}
+                >
+                  <PencilLine />
+                  {draft
+                    ? t('Resume review', 'إكمال المراجعة')
+                    : latest
+                      ? t('Review history', 'سجل المراجعات')
+                      : t('Record review', 'سجّل المراجعة')}
+                </button>
+              )}
+            </div>
+          </Investigation>
         )}
         {report && comparing && (
           <ComparePanel
@@ -314,41 +317,40 @@ function ExportButton({ report }: { report: Report }) {
     }
   }
   return (
-    <span className="export">
-      <span className="export-actions">
-        <button
-          id="export"
-          className="secondary"
-          title={t(
-            'Download the full month as JSON without review notes or assignments',
-            'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة أو تفاصيل التكليف',
-          )}
-          type="button"
-          disabled={state === 'pending'}
-          onClick={download}
-        >
-          {state === 'done' ? <Check /> : <Download />}
-          {t('Export evidence', 'تصدير الأدلة')}
-        </button>
-        <button
-          id="print-brief"
-          className="secondary"
-          type="button"
-          aria-label={t('Print monthly brief', 'طباعة ملخّص الشهر')}
-          title={t('Print monthly brief', 'طباعة ملخّص الشهر')}
-          onClick={() => window.print()}
-        >
-          <Printer />
-        </button>
-      </span>
-      <span role="status">
+    <>
+      <button
+        id="export"
+        className="tool"
+        title={t(
+          'Download the full month as JSON without review notes or assignments',
+          'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة أو تفاصيل التكليف',
+        )}
+        type="button"
+        disabled={state === 'pending'}
+        onClick={download}
+      >
+        {state === 'done' ? <Check /> : <Download />}
+        {t('Export evidence', 'تصدير الأدلة')}
+      </button>
+      <button
+        id="print-brief"
+        className="tool"
+        type="button"
+        aria-label={t('Print monthly brief', 'طباعة ملخّص الشهر')}
+        title={t('Print monthly brief', 'طباعة ملخّص الشهر')}
+        onClick={() => window.print()}
+      >
+        <Printer />
+        <span>{t('Print', 'طباعة')}</span>
+      </button>
+      <span className="download-feedback" role="status">
         {state === 'done'
           ? t('Download started', 'بدأ التنزيل')
           : state === 'failed'
             ? t('Export failed. Try again.', 'تعذّر التصدير. أعد المحاولة.')
             : ''}
       </span>
-    </span>
+    </>
   );
 }
 

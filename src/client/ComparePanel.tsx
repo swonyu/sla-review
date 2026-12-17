@@ -125,13 +125,18 @@ function Rate({
         <bdi dir="ltr">{rate.toFixed(1)}%</bdi>
       </div>
       <svg className="direction" aria-hidden="true" viewBox="0 0 100 14" preserveAspectRatio="none">
-        <rect y="3" width="100" height="8" fill="#e9eeeb" />
-        <rect y="3" width={rate} height="8" fill={adjusted ? '#16806b' : '#849995'} />
+        <rect y="3" width="100" height="8" fill="var(--track)" />
+        <rect
+          y="3"
+          width={rate}
+          height="8"
+          fill={adjusted ? 'var(--on-time)' : 'var(--original)'}
+        />
         <line
           x1={target}
           x2={target}
           y2="14"
-          stroke="#152b2b"
+          stroke="var(--body)"
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
         />

@@ -81,6 +81,6 @@
   padding: 1px 6px;
   font-size: 0.8125rem;
   border-radius: 4px;
-  color: #88300b;
-  background: #fff0dd;
+  color: var(--alert);
+  background: var(--alert-surface);
 }

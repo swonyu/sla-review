@@ -319,7 +319,7 @@ function VerifyPage({ toggleLanguage, compare }: { toggleLanguage: () => void; c
           <span>{t('Back to report', 'العودة إلى التقرير')}</span>
         </a>
       </Header>
-      <main className="wrap proof">
+      <main className="wrap proof" tabIndex={-1}>
         <nav className="check-mode" aria-label={t('Verification method', 'طريقة التحقّق')}>
           <a id="check-export" href="#export" aria-current={!compare ? 'page' : undefined}>
             {t('Single export', 'فحص ملف واحد')}
@@ -342,7 +342,7 @@ function VerifyPage({ toggleLanguage, compare }: { toggleLanguage: () => void; c
           {compare ? t('Comparison code', 'كود المطابقة') : t('Verification code', 'كود التحقّق')}
         </a>
         <a
-          href="https://github.com/swonyu/sla-review/blob/main/src/server/database.ts#L34-L62"
+          href="https://github.com/swonyu/sla-review/blob/main/src/server/database.ts#L34-L64"
           rel="noreferrer"
         >
           {t('Original SQL rules', 'قواعد الحساب في SQL')}

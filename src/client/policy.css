@@ -21,7 +21,7 @@
   min-height: 44px;
   border-radius: 9px;
   border: 1px solid var(--stroke);
-  background-color: white;
+  background-color: var(--surface);
   margin-block-start: 5px;
   padding: 8px 12px;
   font-size: 1rem;
@@ -30,7 +30,7 @@
   text-align: right;
 }
 .rule-fields [aria-invalid='true'] {
-  border-color: #9c371d;
+  border-color: var(--danger);
 }
 .rule-fields .error {
   display: block;
@@ -45,7 +45,7 @@
   padding: 16px 20px;
   border-radius: 13px;
   color: #d7e9e6;
-  background: var(--ink);
+  background: var(--hero);
   font-variant-numeric: tabular-nums;
 }
 .rule-score dl {
@@ -87,8 +87,8 @@
   background: var(--subtle);
 }
 .rule-bound {
-  background: #fff2da;
-  color: #713a14;
+  background: var(--alert-surface);
+  color: var(--alert);
 }
 .rule-threshold {
   display: flex;
@@ -128,7 +128,7 @@
   border-radius: 4px;
 }
 .rule-list summary:hover {
-  background: #f1f8f6;
+  background: var(--hover);
 }
 .rule-list summary bdi {
   font-weight: 670;

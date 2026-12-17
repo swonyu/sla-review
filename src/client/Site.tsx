@@ -1,8 +1,10 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { Globe2 } from 'lucide-react';
+import { Globe2, Moon, Sun } from 'lucide-react';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/noto-sans-arabic';
+import './theme.css';
 import './style.css';
+import './dashboard.css';
 import mark from './mark.svg';
 import { initialLanguage, LanguageContext, useCopy } from './locale';
 
@@ -33,6 +35,55 @@ export function LocalizedApp({
   );
 }
 
+type Appearance = 'dark' | 'light';
+
+function preferredTheme(): Appearance {
+  try {
+    return localStorage.getItem('sla-theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function ThemeSwitch() {
+  const { t } = useCopy();
+  const [theme, setTheme] = useState(preferredTheme);
+  const dark = theme === 'dark';
+  const label = dark
+    ? t('Use light mode', 'استخدم المظهر الفاتح')
+    : t('Use dark mode', 'استخدم المظهر الداكن');
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#0c1115' : '#f4f7f6');
+  }, [dark, theme]);
+
+  function toggle() {
+    const next = dark ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('sla-theme', next);
+    } catch {
+      // This page still switches when persistent storage is unavailable.
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="language"
+      id="theme"
+      onClick={toggle}
+      aria-label={label}
+      title={label}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+}
+
 export function Header({
   toggleLanguage,
   label,
@@ -44,29 +95,45 @@ export function Header({
 }) {
   const { t, ar } = useCopy();
   return (
-    <header className="masthead">
-      <div className="wrap mast-content">
-        <div className="brand-group">
-          <div className="brand">
-            <img alt="" src={mark} width="34" height="34" />
-            {t('SLA Review', 'مراجعة مستوى الخدمة')}
+    <>
+      <button
+        className="skip-content"
+        type="button"
+        onClick={() => document.querySelector('main')?.focus()}
+      >
+        {t('Skip to content', 'انتقل إلى المحتوى')}
+      </button>
+      <header className="masthead">
+        <div className="wrap mast-content">
+          <div className="brand-group">
+            <div className="brand">
+              <img alt="" src={mark} width="34" height="34" />
+              {ar ? (
+                <span>
+                  مراجعة <span className="long-name">مستوى </span>الخدمة
+                </span>
+              ) : (
+                'SLA Review'
+              )}
+            </div>
+            {label && <span className="sample">{label}</span>}
           </div>
-          {label && <span className="sample">{label}</span>}
+          <div className="utilities">
+            {children}
+            <ThemeSwitch />
+            <button
+              id="language"
+              lang={ar ? 'en' : 'ar'}
+              type="button"
+              className="language"
+              onClick={toggleLanguage}
+            >
+              <Globe2 />
+              {ar ? 'English' : 'العربية'}
+            </button>
+          </div>
         </div>
-        <div className="utilities">
-          {children}
-          <button
-            id="language"
-            lang={ar ? 'en' : 'ar'}
-            type="button"
-            className="language"
-            onClick={toggleLanguage}
-          >
-            <Globe2 />
-            {ar ? 'English' : 'العربية'}
-          </button>
-        </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

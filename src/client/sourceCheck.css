@@ -97,7 +97,7 @@
   font-weight: 650;
 }
 .midnight {
-  background: #fbfcfb;
+  background: var(--subtle);
   border-radius: 0 0 var(--radius) var(--radius);
   border-top: 1px solid var(--line);
 }

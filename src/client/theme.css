@@ -1,0 +1,64 @@
+/* Keep the print palette independent of the selected screen appearance. */
+:root {
+  color-scheme: light;
+  --canvas: #f4f7f6;
+  --surface: #fff;
+  --body: #223432;
+  --ink: #102f2b;
+  --accent: #086654;
+  --primary: #113b38;
+  --primary-hover: #10564c;
+  --on-primary: #fff;
+  --muted: #526561;
+  --line: #d9e2df;
+  --stroke: #788c87;
+  --subtle: #f1f5f4;
+  --hover: #e3eeea;
+  --focus: #195fc0;
+  --hero: #103c37;
+  --hero-edge: #0e332f;
+  --on-time: #187c68;
+  --late: #cc6427;
+  --cancelled: #dce5e2;
+  --slash: #62776f;
+  --track: #e2ebe8;
+  --original: #657b75;
+  --alert: #913617;
+  --alert-surface: #fff1de;
+  --success-surface: #e4f6ee;
+  --danger: #a33525;
+  --overlay: #0a17196b;
+}
+
+@media screen {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: #0c1115;
+    --surface: #161e23;
+    --body: #e3eaeb;
+    --ink: #f2f7f6;
+    --accent: #86e5c0;
+    --primary: #94ebc6;
+    --primary-hover: #b4f6d9;
+    --on-primary: #082e29;
+    --muted: #a5b7bb;
+    --line: #303e45;
+    --stroke: #687f86;
+    --subtle: #1d282e;
+    --hover: #27373c;
+    --focus: #8cc9ff;
+    --hero: #133c36;
+    --hero-edge: #102f2e;
+    --on-time: #51c2a1;
+    --late: #f19d58;
+    --cancelled: #687e86;
+    --slash: #111d22;
+    --track: #364349;
+    --original: #a4b4b7;
+    --alert: #ffb785;
+    --alert-surface: #422e20;
+    --success-surface: #193c34;
+    --danger: #ffa194;
+    --overlay: #030609a8;
+  }
+}

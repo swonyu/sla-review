@@ -45,12 +45,12 @@
   opacity: 0;
 }
 .assignment-select:has(:focus-visible) {
-  outline: 3px solid #135bb4;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 .assignment-select:has([aria-invalid='true']),
 .assignment-date [aria-invalid='true'] {
-  border-color: #a63722;
+  border-color: var(--danger);
 }
 .assignment-fields .error {
   margin-block-start: 4px;

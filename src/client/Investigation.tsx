@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, CircleCheck, CircleMinus, CircleX, MousePointer2 } from 'lucide-react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { CircleCheck, CircleMinus, CircleX, MousePointer2 } from 'lucide-react';
 import type { Outcome, Report, Summary, Ticket } from '../shared/contract';
 import { latinDigits, useCopy } from './locale';
 import { TicketLog } from './TicketLog';
@@ -8,7 +8,7 @@ import { TicketPanel } from './TicketPanel';
 export type Filter = 'all' | Outcome;
 const outcomes = ['on_time', 'late', 'cancelled'] as const;
 
-export function Investigation({ report }: { report: Report }) {
+export function Investigation({ report, children }: { report: Report; children: ReactNode }) {
   const { summary, tickets } = report;
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
@@ -25,26 +25,27 @@ export function Investigation({ report }: { report: Report }) {
     cancelled: summary.cancelled,
   };
 
+  function showOutcome(next: Filter) {
+    setSearch('');
+    setFilter(next);
+    setPage(0);
+    const button = document.getElementById(next + '-filter');
+    button?.focus({ preventScroll: true });
+    document.getElementById('ticket-log')?.scrollIntoView({ block: 'start' });
+  }
+
   return (
     <>
       <div className="overview">
-        <Comparison
-          summary={summary}
-          showCancelled={() => {
-            setSearch('');
-            setFilter('cancelled');
-            setPage(0);
-            const filterButton = document.getElementById('cancelled-filter');
-            filterButton?.focus({ preventScroll: true });
-            filterButton?.scrollIntoView({ block: 'center' });
-          }}
-        />
+        <Comparison summary={summary} showCancelled={() => showOutcome('cancelled')} />
         <Matrix
+          select={showOutcome}
           tickets={tickets}
           counts={counts}
           matches={new Set(rows.map((row) => row.id))}
           open={(index) => setSelected({ rows: tickets, index })}
         />
+        {children}
       </div>
       <TicketLog
         rows={rows}
@@ -93,35 +94,39 @@ function Comparison({ summary, showCancelled }: { summary: Summary; showCancelle
       className={'comparison ' + (meetsTarget ? 'met' : 'missed')}
       aria-label={t('Rate comparison', 'مقارنة النسب')}
     >
-      <div className="rates">
-        <div>
-          <h2>{t('Reported', 'حسب التقرير')}</h2>
-          <bdi dir="ltr">
-            {reportedPct?.toFixed(1)}
-            <span>%</span>
-          </bdi>
-          <p>{t(`${onTime} of ${total} closed`, `${onTime} من ${total} تذكرة مغلقة`)}</p>
-        </div>
-        <ArrowRight className="direction" />
-        <div className="adjusted">
-          <h2>{t('Per SLA', 'حسب الاتفاقية')}</h2>
-          <bdi dir="ltr">
-            {adjustedPct?.toFixed(1)}
-            <span>%</span>
-          </bdi>
-          <p>{t(`${onTime} of ${eligible} eligible`, `${onTime} من ${eligible} تذكرة مشمولة`)}</p>
-        </div>
-      </div>
-      <div className="verdict">
-        {meetsTarget ? <CircleCheck /> : <CircleX />}
-        <div>
-          <h3>
-            {ar && (meetsTarget ? 'تحقق المستهدف البالغ ' : 'لم يتحقق المستهدف البالغ ')}
+      <div className="score-heading">
+        <h2>{t('SLA result', 'حسب الاتفاقية')}</h2>
+        <p className="verdict">
+          {meetsTarget ? <CircleCheck /> : <CircleX />}
+          <span>
+            {ar && (meetsTarget ? 'تحقق المستهدف ' : 'لم يتحقق المستهدف ')}
             <bdi dir="ltr">{targetPct}%</bdi>
             {!ar && (meetsTarget ? ' target met' : ' target missed')}
-          </h3>
+          </span>
+        </p>
+      </div>
+      <bdi className="score" dir="ltr">
+        {adjustedPct?.toFixed(1)}
+        <span>%</span>
+      </bdi>
+      <p className="fraction">
+        {t(
+          `${onTime} of ${eligible} eligible tickets on time`,
+          `حُلّت ${onTime} من ${eligible} تذكرة ضمن المهلة`,
+        )}
+      </p>
+      <div className="score-basis">
+        <p>
+          {t('Original report', 'التقرير الأصلي')}{' '}
+          <strong>
+            <bdi dir="ltr">{reportedPct?.toFixed(1)}%</bdi>
+          </strong>
+          <span aria-hidden="true"> · </span>
+          {t(`${onTime} of ${total} closed`, `${onTime} من ${total}`)}
+        </p>
+        {cancelled > 0 && (
           <p>
-            {t('The report counts ', 'يشمل التقرير ')}
+            {t('The SLA excludes ', 'تستثني الاتفاقية ')}
             <button
               type="button"
               className="exclusions"
@@ -130,22 +135,23 @@ function Comparison({ summary, showCancelled }: { summary: Summary; showCancelle
             >
               {t(`${cancelled} cancelled tickets`, `${cancelled} تذاكر ملغاة`)}
             </button>
-            {t(' that the SLA excludes.', ' تستثنيها اتفاقية مستوى الخدمة.')}
+            .
           </p>
-        </div>
+        )}
       </div>
     </section>
   );
 }
 
 interface MatrixProps {
+  select: (value: Filter) => void;
   tickets: Ticket[];
   counts: Record<Filter, number>;
   matches: Set<string>;
   open: (index: number) => void;
 }
 
-function Matrix({ tickets, counts, matches, open }: MatrixProps) {
+function Matrix({ tickets, counts, matches, open, select }: MatrixProps) {
   const { ar, t, minutes, outcomes: labels } = useCopy();
   const [cursor, setCursor] = useState(0);
   const [preview, setPreview] = useState<Ticket>();
@@ -183,12 +189,15 @@ function Matrix({ tickets, counts, matches, open }: MatrixProps) {
         {preview ? (
           <span className="preview">
             <bdi>{preview.id}</bdi>
-            <span> · {minutes(preview.elapsedMinutes)}</span> · {labels[preview.outcome]}
+            <span>
+              {' '}
+              · {minutes(preview.elapsedMinutes)} · {labels[preview.outcome]}
+            </span>
           </span>
         ) : (
-          <span>
+          <span className="grid-hint">
             <MousePointer2 />
-            {t('Select a ticket to inspect', 'اختر تذكرة لعرض تفاصيلها')}
+            {t('Select a ticket', 'اختر تذكرة للتفاصيل')}
           </span>
         )}
       </div>
@@ -230,9 +239,16 @@ function Matrix({ tickets, counts, matches, open }: MatrixProps) {
       <ul className="legend">
         {outcomes.map((value) => (
           <li key={value}>
-            <i className={value} aria-hidden="true" />
-            <strong>{counts[value]}</strong>
-            {labels[value]}
+            <button
+              type="button"
+              aria-controls="ticket-log"
+              onClick={() => select(value)}
+              disabled={!counts[value]}
+            >
+              <i className={value} aria-hidden="true" />
+              <strong>{counts[value]}</strong>
+              {labels[value]}
+            </button>
           </li>
         ))}
       </ul>

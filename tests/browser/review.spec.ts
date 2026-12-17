@@ -19,7 +19,24 @@ eachBuild((mode, base) => {
     await expect(entries(page)).toHaveCount(100);
     const license = await page.request.get(base() + '/assets/notices.txt');
     expect(license.status()).toBe(200);
-    expect(await license.text()).toContain('SIL OPEN FONT LICENSE');
+    const notices = await license.text();
+    const bundled = [
+      '@fontsource-variable/dm-sans',
+      '@fontsource-variable/noto-sans-arabic',
+      'lucide-react',
+      'react',
+      'react-dom',
+      'scheduler',
+    ];
+    if (mode === 'demo') bundled.push('idb');
+    for (const name of bundled) {
+      const folder = `node_modules/${name}`;
+      const pkg = JSON.parse(await readFile(`${folder}/package.json`, 'utf8'));
+      const body = await readFile(`${folder}/LICENSE`, 'utf8');
+      expect(notices, name).toContain(
+        `## ${name} - ${pkg.version} (${pkg.license})\n\n${body.trim()}`,
+      );
+    }
     if (mode === 'demo') {
       await expect(page.getByRole('link', { name: 'Source code' })).toHaveAttribute(
         'href',

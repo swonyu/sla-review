@@ -27,7 +27,7 @@
 .proof-sheet {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: white;
+  background: var(--surface);
 }
 .proof-source,
 #proof-result,
@@ -65,7 +65,7 @@
   font-size: clamp(1.3rem, 3vw, 1.75rem);
 }
 .proof-verdict.issue {
-  color: #933912;
+  color: var(--alert);
 }
 .proof-verdict p {
   color: var(--muted);
@@ -101,7 +101,7 @@
 .proof-equation {
   margin-top: 18px;
   padding: 16px 20px;
-  background: var(--ink);
+  background: var(--hero);
   color: white;
   gap: 8px 16px;
   flex-wrap: wrap;
@@ -123,7 +123,7 @@
 .proof-experiment {
   padding-block: 24px;
   border-top: 1px solid var(--line);
-  background: #fbfcfb;
+  background: var(--subtle);
   border-radius: 0 0 var(--radius) var(--radius);
 }
 .proof-experiment p {
@@ -147,8 +147,8 @@
   color: var(--ink);
 }
 .proof-clock mark {
-  color: #623100;
-  background: #ffedc6;
+  color: var(--alert);
+  background: var(--alert-surface);
   padding-block: 3px;
   font-weight: 700;
 }
