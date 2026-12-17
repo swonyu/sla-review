@@ -117,6 +117,8 @@ A [separate benchmark of review saves](docs/review-writes.md) used 101,148 synth
 
 The [optional MongoDB replay](integrations/mongodb/README.md) follows July’s 11 tickets through an indexed query, a PostgreSQL calculation and an independent file comparison. It checks the two midnight boundaries and rejects a partial import. The main app needs no separate database server.
 
+In the [optional PostgreSQL concurrency test](integrations/postgresql/README.md), a second connection saves a review between two field reads in one GraphQL request. Compare two isolation levels, then watch eight writers compete for one revision.
+
 ## Inspect the implementation
 
 | Question | Code | Check |
@@ -136,4 +138,4 @@ npx playwright install chromium webkit firefox
 npm run check
 ```
 
-`npm test` runs the server, import and verifier tests. `npm run check` builds both editions and runs the full suite, including browser checks in English and Arabic. The optional MongoDB tests run separately. [Architecture, API examples and operating limits](docs/engineering.md) · [Month comparison](docs/compare.png) · [Arabic on a phone](docs/mobile-ar.png)
+`npm test` runs the server, import and verifier tests. `npm run check` builds both editions and runs those tests, the restore drill and browser checks in English and Arabic. The optional MongoDB and PostgreSQL integration tests run separately. [Architecture, API examples and operating limits](docs/engineering.md) · [Month comparison](docs/compare.png) · [Arabic on a phone](docs/mobile-ar.png)

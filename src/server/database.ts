@@ -1,9 +1,9 @@
-import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { PGlite } from '@electric-sql/pglite';
 import { isPeriod } from './submission.js';
 import type { Quarter, Report, Review, Submission, Summary, Ticket } from '../shared/contract.js';
 import { resolveFollowUp } from '../shared/followUp.js';
 import { quarterSchema } from './quarters.js';
-const schema = `
+export const schema = `
   CREATE TABLE IF NOT EXISTS tickets (
     id text PRIMARY KEY,
     opened_at timestamptz NOT NULL,
@@ -68,7 +68,7 @@ const schema = `
 
 // The first closure in each period is midnight in Riyadh. Spread cancellations
 // and missed deadlines across the month so adjacent rows include different cases.
-const sample = `
+export const sample = `
   WITH months(month, total, on_time, late) AS (
     VALUES (DATE '2026-06-01', 100, 85, 7),
            (DATE '2026-05-01',  40, 30, 6),
@@ -214,7 +214,7 @@ const reviewState = `
          END AS eligible`;
 
 export async function submit(
-  db: PGlite,
+  db: Store,
   input: Submission,
 ): Promise<Review | 'unknown-period' | 'ineligible' | 'conflict' | 'invalid-follow-up'> {
   const { period, expectedRevision, decision, note } = input;
@@ -227,8 +227,8 @@ export async function submit(
     if (state.eligible === null) return 'unknown-period';
     if (state.revision !== expectedRevision) return 'conflict';
     if (!state.eligible) return 'ineligible';
-
     const [latest] = await recentReviews(tx, period, 1);
+    if ((latest?.revision ?? 0) !== expectedRevision) return 'conflict';
     const followUp = resolveFollowUp(latest, input);
     if (followUp === 'invalid') return 'invalid-follow-up';
 
@@ -252,4 +252,13 @@ export async function submit(
     );
     return { ...serializeReview(review), followUp };
   });
+}
+
+// The handlers only need parameterized queries on one transaction at a time.
+export interface Transaction {
+  query<Row extends object>(sql: string, values?: unknown[]): Promise<{ rows: Row[] }>;
+}
+
+export interface Store {
+  transaction<T>(run: (tx: Transaction) => Promise<T>): Promise<T>;
 }

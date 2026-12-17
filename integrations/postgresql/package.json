@@ -1,0 +1,20 @@
+{
+  "name": "sla-review-postgresql",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "description": "Exercise the SLA report and review handlers on separate PostgreSQL connections.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx test/concurrency.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

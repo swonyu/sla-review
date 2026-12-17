@@ -1,4 +1,4 @@
-import type { PGlite } from '@electric-sql/pglite';
+import type { Store } from './database.js';
 import { buildSchema, execute, GraphQLError, Kind, parse, validate, visit } from 'graphql';
 import { isRecord, parseSubmission } from './submission.js';
 import { queries, submit } from './database.js';
@@ -69,7 +69,7 @@ const schema = buildSchema(`
   }
 `);
 
-export async function writeReview(db: PGlite, value: unknown) {
+export async function writeReview(db: Store, value: unknown) {
   const input = parseSubmission(value);
   if (!input) {
     return {
@@ -105,7 +105,7 @@ function invalidQuery(message: string) {
   return { status: 400, body: { errors: [{ message }] } };
 }
 
-export async function queryReports(db: PGlite, value: unknown) {
+export async function queryReports(db: Store, value: unknown) {
   if (
     !isRecord(value) ||
     typeof value.query !== 'string' ||

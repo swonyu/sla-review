@@ -45,6 +45,13 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+      - name: Test concurrent reviews on PostgreSQL
+        working-directory: integrations/postgresql
+        run: |
+          npm ci
+          npm run typecheck
+          PATH="$(pg_config --bindir):$PATH"
+          npm test
 
       - run: npm run build:demo
       - run: npx playwright install --with-deps --only-shell chromium
