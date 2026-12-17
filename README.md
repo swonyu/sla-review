@@ -6,7 +6,7 @@
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
 
-[Reproduce a GraphQL timing comparison](docs/performance.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
+[Trace a MongoDB record into PostgreSQL](integrations/mongodb/README.md) · [Reproduce a GraphQL timing comparison](docs/performance.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
 
 ## Investigate the result
 
@@ -105,6 +105,8 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 
 June has the same 100 tickets with or without ten years of older closures. In a [local benchmark](docs/performance.md) with 120,148 synthetic tickets, sharing one SQL aggregation and indexing the closing time reduced the median combined GraphQL read from **200.4 ms to 44.6 ms**. Both versions returned the same data. Run `node scripts/read-samples.mjs` to recalculate the table or `npm run benchmark` after installation to measure your own machine.
 
+The [optional MongoDB replay](integrations/mongodb/README.md) follows July’s 11 tickets through an indexed query, a PostgreSQL calculation and an independent file comparison. It checks the two midnight boundaries and rejects a partial import. The main app needs no separate database server.
+
 ## Inspect the implementation
 
 | Question | Code | Check |
@@ -124,4 +126,4 @@ npx playwright install chromium webkit firefox
 npm run check
 ```
 
-`npm test` runs the server, import and verifier tests. `npm run check` builds both editions and runs the full suite, including browser checks in English and Arabic. [Architecture, API examples and operating limits](docs/engineering.md) · [Month comparison](docs/compare.png) · [Arabic on a phone](docs/mobile-ar.png)
+`npm test` runs the server, import and verifier tests. `npm run check` builds both editions and runs the full suite, including browser checks in English and Arabic. The optional MongoDB tests run separately. [Architecture, API examples and operating limits](docs/engineering.md) · [Month comparison](docs/compare.png) · [Arabic on a phone](docs/mobile-ar.png)

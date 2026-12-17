@@ -51,4 +51,4 @@ Compare both digests at each size before comparing timings. To reproduce the run
 - Each row pools 52 measurements from four processes. The median averages the two middle observations. The p95 uses the 50th sorted observation. Background activity and runtime versions affect the results.
 - This measures warm single-reader execution on one machine. It excludes HTTP, browser rendering and concurrent clients. It cannot establish production response times or server capacity.
 
-[Shared read and revision tests](../tests/server/aggregate-read.test.ts) · [Month boundaries](../tests/server/report-months.test.ts) · [Quarter calculation](../src/server/quarters.ts)
+[Shared read and revision tests](../tests/server/aggregate-read.test.ts) · [Month boundaries](../tests/server/report-months.test.ts) · [Quarter calculation](../src/server/quarters.ts) · [MongoDB query plan](../integrations/mongodb/README.md)

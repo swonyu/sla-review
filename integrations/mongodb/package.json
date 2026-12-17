@@ -1,0 +1,19 @@
+{
+  "name": "sla-review-mongodb",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "description": "Read service desk closures from MongoDB and reconcile the Riyadh month in PostgreSQL.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "test:live": "node --import tsx test/live.integration.ts",
+    "replay": "node --import tsx src/replay.ts"
+  },
+  "dependencies": {
+    "mongodb": "7.9.1"
+  }
+}

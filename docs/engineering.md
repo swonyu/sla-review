@@ -51,7 +51,7 @@ A review records a judgment. It never changes a ticket or a historical percentag
 
 The [reader](../src/server/database.ts#L133-L183) holds one pending query per read transaction. The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
 
-[Measure the combined query](performance.md)
+[Measure the combined query](performance.md) · [Replay a MongoDB collection](../integrations/mongodb/README.md)
 
 ## Printed monthly brief
 
