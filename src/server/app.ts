@@ -67,11 +67,11 @@ const contentTypes: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-// Restrict static reads to the built entry point and flat Vite asset names.
+// Restrict static reads to the two built entry points and flat Vite asset names.
 async function serveAsset(res: ServerResponse, dir: string, path: string) {
   const name = path === '/' ? 'index.html' : path.slice(1);
   const mime = contentTypes[extname(name)];
-  if (!mime || !/^(index\.html|favicon\.svg|assets\/[\w.-]+)$/.test(name)) {
+  if (!mime || !/^(index\.html|verify\.html|favicon\.svg|assets\/[\w.-]+)$/.test(name)) {
     return json(res, 404, { error: 'Not found.' });
   }
   try {

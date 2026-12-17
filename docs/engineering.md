@@ -25,7 +25,7 @@ The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 ti
 1. The [React client](../src/client/api.ts) requests the period list, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
 3. [Review submission](../src/server/database.ts#L139-L155) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note.
-4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. A [separate verifier](../scripts/verify.mjs) uses the raw timestamps and cancellation flags, with no PostgreSQL or browser dependency.
+4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
 
@@ -71,6 +71,14 @@ The [offline importer](../scripts/reconcile.ts) accepts a UTF-8 JSON array of 1 
 | `cancelled` | Boolean. |
 
 All tickets in one import must close in the same Riyadh month. Use the [July fixture](../examples/july.json) for the exact shape. The importer creates a new in-memory database without demo tickets. It rejects invalid input as a whole and writes only a complete JSON report to standard output. The app’s persistent store remains untouched.
+
+## Independent replay
+
+The [July export](../examples/july-report.json) is generated from the [July input](../examples/july.json) by the same SQL path as a local import. A [regression test](../tests/server/reconcile.test.ts) compares the entire output. The [browser checker](https://swonyu.github.io/sla-review/verify.html) and the [command-line checker](../scripts/verify.mjs) run the same dependency-free calculation against this file. The calculation derives the Riyadh reporting month from each closing timestamp, compares exact millisecond durations, rounds positive rational numbers half up to one decimal place and tests the target before rounding.
+
+Both file readers require valid UTF-8 and reject repeated field names. The [syntax check](../scripts/audit.mjs) counts fields outside JSON strings after schema validation. It checks source digits too. Otherwise `JSON.parse` could silently turn `60.000000000000001` into an integer. This check relies on these schemas having only whole numbers and rates to tenths. For files use `verifyBytes`. The object API cannot recover a duplicate name or discarded precision after a caller has parsed the JSON.
+
+The checker uses an explicit field list. Unexpected fields, invalid outcomes or a changed total fail the check. The page’s content security policy disallows fetch requests. [Browser tests](../tests/browser/verify.spec.ts) download actual monthly exports, disconnect the browser and check those files locally. They also cover malformed and oversized files, keyboard focus in Arabic and English, and returning to the example while a file read is pending. A matching file can still be incomplete or fabricated. Authenticity needs a trusted upstream snapshot or signature.
 
 ## Failure modes and limits
 

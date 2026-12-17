@@ -3,10 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { evidenceFor } from '../src/client/evidence.js';
 import { openDatabase, queries } from '../src/server/database.js';
 import { isRecord } from '../src/server/submission.js';
+import { hasUnambiguousFields } from './audit.mjs';
 
 class InputError extends Error {}
 
-function readSource(path: string): unknown {
+function readSource(path: string) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(file);
@@ -18,9 +19,8 @@ function readSource(path: string): unknown {
     if (readSync(file, bytes) !== stat.size)
       throw new InputError('Could not read the complete input.');
     try {
-      return JSON.parse(
-        new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, stat.size)),
-      );
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, stat.size));
+      return { text, source: JSON.parse(text) as unknown };
     } catch {
       throw new InputError('Expected UTF-8 JSON.');
     }
@@ -70,11 +70,14 @@ function validate(source: unknown) {
       throw new InputError(`${label} needs a boolean cancelled flag.`);
     }
   }
-  return ids;
+  return { source, ids };
 }
 
 export async function reconcile(source: unknown) {
-  const ids = validate(source);
+  return buildReport(validate(source));
+}
+
+async function buildReport({ source, ids }: ReturnType<typeof validate>) {
   const db = await openDatabase(undefined, { seed: false });
   try {
     return await db.transaction(async (tx) => {
@@ -111,7 +114,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (process.argv.length !== 3) {
       throw new InputError('Usage: tsx scripts/reconcile.ts <source.json>');
     }
-    const evidence = await reconcile(readSource(process.argv[2]));
+    const { source, text } = readSource(process.argv[2]);
+    const validated = validate(source);
+    if (!hasUnambiguousFields(text, validated.source)) {
+      throw new InputError('Use unique field names and exact whole-minute limits.');
+    }
+    const evidence = await buildReport(validated);
     console.log(JSON.stringify(evidence, null, 2));
   } catch (error) {
     console.error(

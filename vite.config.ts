@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     outDir: 'dist/client',
+    rollupOptions: { input: { report: 'index.html', verify: 'verify.html' } },
     emptyOutDir: true,
     target: 'es2022',
     modulePreload: { polyfill: false },

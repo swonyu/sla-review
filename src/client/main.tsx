@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AlertCircle,
@@ -7,59 +7,39 @@ import {
   ChartNoAxesCombined,
   ChevronDown,
   Download,
-  Globe2,
+  FileCheck2,
   LoaderCircle,
   PencilLine,
 } from 'lucide-react';
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/noto-sans-arabic';
-import './style.css';
-import mark from './mark.svg';
+import { Header, LocalizedApp } from './Site';
 import type { Report, Summary } from '../shared/contract';
 import { isReadOnly, subscribeStorage } from './storage';
 import { browserOnly, loadReport } from './api';
 import { downloadEvidence } from './evidence';
-import { initialLanguage, LanguageContext, useCopy } from './locale';
+import { useCopy } from './locale';
 import { ComparePanel } from './ComparePanel';
 import { Investigation } from './Investigation';
 import { ReviewPanel, type Draft } from './ReviewPanel';
 
-function App() {
-  const [language, setLanguage] = useState(initialLanguage);
-  const ar = language === 'ar';
-  useLayoutEffect(() => {
-    document.documentElement.lang = language;
-    document.documentElement.dir = ar ? 'rtl' : 'ltr';
-    document.title = ar ? 'مراجعة مستوى الخدمة' : 'SLA Review';
-    try {
-      localStorage.setItem('sla-language', language);
-    } catch {
-      /* Keep the in-memory preference for this session. */
-    }
-  }, [language, ar]);
-
-  return (
-    <LanguageContext.Provider value={language}>
-      <Workspace toggleLanguage={() => setLanguage(ar ? 'en' : 'ar')} />
-    </LanguageContext.Provider>
-  );
-}
-
 function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
-  const { ar, t, month, decision } = useCopy();
+  const { t, month, decision } = useCopy();
   const readOnly = useSyncExternalStore(subscribeStorage, isReadOnly);
   const [period, setPeriod] = useState('2026-06');
   const [periods, setPeriods] = useState<Summary[]>([]);
-  const [report, setReport] = useState<Report>();
+  const [loaded, setReport] = useState<Report>();
+  // The selector updates one render before the loading effect runs.
+  // Never let a new month point at an old export or review.
+  const report = loaded?.summary.period === period ? loaded : undefined;
   const [retry, setRetry] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [failedPeriod, setFailedPeriod] = useState<string>();
+  const failed = failedPeriod === period;
   const [comparing, setComparing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({});
 
   useEffect(() => {
     let active = true;
-    setFailed(false);
+    setFailedPeriod(undefined);
     setReport(undefined);
     loadReport(period)
       .then((result) => {
@@ -68,7 +48,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
         setReport(result.report);
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) setFailedPeriod(period);
       });
     return () => {
       active = false;
@@ -79,47 +59,38 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const draft = drafts[period];
   return (
     <>
-      <header className="masthead">
-        <div className="wrap mast-content">
-          <div className="brand-group">
-            <div className="brand">
-              <img alt="" src={mark} width="34" height="34" />
-              {t('SLA Review', 'مراجعة مستوى الخدمة')}
-            </div>
-            <span className="sample">
-              {readOnly
-                ? t('Read-only demo', 'نسخة للعرض فقط')
-                : t('Sample data', 'بيانات تجريبية')}
-            </span>
-          </div>
-          <div className="utilities">
-            {periods.length > 0 && (
-              <button
-                id="compare"
-                type="button"
-                className="language"
-                aria-haspopup="dialog"
-                aria-label={t('Compare months', 'مقارنة الأشهر')}
-                title={t('Compare months', 'مقارنة الأشهر')}
-                onClick={() => setComparing(true)}
-              >
-                <ChartNoAxesCombined />
-                <span>{t('Compare months', 'مقارنة الأشهر')}</span>
-              </button>
-            )}
-            <button
-              id="language"
-              lang={ar ? 'en' : 'ar'}
-              type="button"
-              className="language"
-              onClick={toggleLanguage}
-            >
-              <Globe2 />
-              {ar ? 'English' : 'العربية'}
-            </button>
-          </div>
-        </div>
-      </header>
+      <Header
+        toggleLanguage={toggleLanguage}
+        label={
+          readOnly ? t('Read-only demo', 'نسخة للعرض فقط') : t('Sample data', 'بيانات تجريبية')
+        }
+      >
+        <a
+          className="language proof-link"
+          href="./verify.html"
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t('Verify export in a new tab', 'تحقّق من ملف في علامة تبويب جديدة')}
+          title={t('Verify export in a new tab', 'تحقّق من ملف في علامة تبويب جديدة')}
+        >
+          <FileCheck2 />
+          <span>{t('Verify export', 'تحقّق من ملف')}</span>
+        </a>
+        {periods.length > 0 && (
+          <button
+            id="compare"
+            type="button"
+            className="language"
+            aria-haspopup="dialog"
+            aria-label={t('Compare months', 'مقارنة الأشهر')}
+            title={t('Compare months', 'مقارنة الأشهر')}
+            onClick={() => setComparing(true)}
+          >
+            <ChartNoAxesCombined />
+            <span>{t('Compare months', 'مقارنة الأشهر')}</span>
+          </button>
+        )}
+      </Header>
 
       <main className="wrap">
         <div className="toolbar">
@@ -279,4 +250,8 @@ function ExportButton({ report }: { report: Report }) {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <LocalizedApp titles={{ en: 'SLA Review', ar: 'مراجعة مستوى الخدمة' }}>
+    {(toggleLanguage) => <Workspace toggleLanguage={toggleLanguage} />}
+  </LocalizedApp>,
+);

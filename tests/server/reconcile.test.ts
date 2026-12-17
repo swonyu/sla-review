@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -31,6 +31,7 @@ test('July reconciles to an independently verifiable export without opening a pe
   assert.equal(existsSync(dbPath), false);
 
   const exported = JSON.parse(result.stdout);
+  assert.deepEqual(exported, JSON.parse(readFileSync('examples/july-report.json', 'utf8')));
   assert.deepEqual(exported.summary, {
     period: '2026-07',
     total: 11,
@@ -111,6 +112,19 @@ test('malformed rows, duplicate IDs, extra fields and invalid limits are rejecte
   }
 });
 
+test('the CLI accepts equivalent decimal and exponent spellings of whole-minute limits', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'exact-input-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.json');
+  const source = JSON.stringify([ticket, { ...ticket, id: 'T-2607-002' }])
+    .replace('"limitMinutes":60', '"limitMinutes":60.0')
+    .replace('"limitMinutes":60,', '"limitMinutes":6e1,');
+  writeFileSync(input, source);
+  const result = run(input, join(dir, 'unused-db'));
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).summary.onTime, 2);
+});
+
 test('failed CLI input leaves stdout empty and never echoes unapproved values', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'bad-input-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -124,9 +138,13 @@ test('failed CLI input leaves stdout empty and never echoes unapproved values', 
     assert.doesNotMatch(result.stderr, /private-marker/);
   };
   rejected(dir);
+  const raw = JSON.stringify([ticket]);
   for (const contents of [
     '[',
     Buffer.alloc(1_000_001, 32),
+    raw.replace('"limitMinutes":60', '"limitMinutes":60.000000000000001'),
+    raw.replace('"limitMinutes":60', '"limitMinutes":1,"limitMinutes":60'),
+    raw.replace('"id":', '"\\u0069d":"private-marker","id":'),
     JSON.stringify([ticket, { ...ticket, note: 'private-marker' }]),
   ]) {
     writeFileSync(input, contents);

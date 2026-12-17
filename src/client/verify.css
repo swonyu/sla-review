@@ -1,0 +1,232 @@
+.proof,
+.proof-footer {
+  max-width: 960px;
+}
+.proof-heading,
+.proof-source,
+.proof-equation,
+.proof-experiment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.proof-heading {
+  padding-block: clamp(24px, 4.4vw, 48px) 24px;
+}
+.proof-heading p {
+  max-width: 54ch;
+  margin-top: 5px;
+}
+.proof-choice {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  flex: none;
+  font-size: 0.8125rem;
+}
+.proof-sheet {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+}
+.proof-source,
+#proof-result,
+.proof-experiment {
+  padding-inline: var(--pad);
+}
+.proof-source {
+  border-bottom: 1px solid var(--line);
+  min-height: 66px;
+  padding-block: 10px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.proof-source h2 {
+  font-size: 1rem;
+}
+#proof-result {
+  padding-block: 24px;
+}
+.proof-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: var(--accent);
+}
+.proof-verdict > svg {
+  width: 30px;
+  height: 30px;
+  margin-top: 5px;
+}
+.proof-verdict h2 {
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+}
+.proof-verdict.issue {
+  color: #933912;
+}
+.proof-verdict p {
+  color: var(--muted);
+}
+.proof-verdict bdi {
+  display: inline-block;
+}
+.proof-pair,
+.proof-numbers {
+  display: grid;
+  gap: 18px;
+  padding-block: 20px 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.proof-numbers {
+  grid-template-columns: repeat(4, 1fr);
+}
+.proof-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 1.1rem;
+}
+.proof dt {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.proof dd {
+  font-weight: 680;
+}
+.proof-numbers dd {
+  font-size: 1.75rem;
+}
+.proof-equation {
+  margin-top: 18px;
+  padding: 16px 20px;
+  background: var(--ink);
+  color: white;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.proof-equation dl {
+  display: flex;
+  gap: 10px clamp(22px, 5vw, 64px);
+  flex-wrap: wrap;
+}
+.proof-equation dt {
+  color: #c5d9d5;
+}
+.proof-equation dd {
+  font-size: clamp(1.125rem, 2.8vw, 1.5rem);
+  font-weight: 650;
+}
+.proof-experiment {
+  padding-block: 24px;
+  border-top: 1px solid var(--line);
+  background: #fbfcfb;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.proof-experiment button {
+  flex: none;
+}
+.proof-experiment p {
+  color: var(--muted);
+  max-width: 57ch;
+  margin-block: 6px 14px;
+}
+.proof-clock {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  font-size: 0.875rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+[dir='rtl'] .proof-clock {
+  justify-content: end;
+}
+.proof-clock time {
+  font-family: ui-monospace, monospace;
+  color: var(--ink);
+}
+.proof-clock mark {
+  color: #623100;
+  background: #ffedc6;
+  padding-block: 3px;
+  font-weight: 700;
+}
+.proof-limit {
+  margin-block: 26px 12px;
+  max-width: 78ch;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.proof-limit p {
+  margin-top: 5px;
+}
+.proof-limit h2 {
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.proof-footer {
+  justify-content: flex-start;
+  gap: 12px 24px;
+}
+@container page (width < 40rem) {
+  .proof-heading,
+  .proof-experiment {
+    flex-direction: column;
+    align-items: start;
+    gap: 16px;
+  }
+  .proof-choice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+}
+@container page (width < 29rem) {
+  .proof-numbers {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .proof-clock {
+    font-size: 0.75rem;
+    gap: 5px;
+  }
+  .proof-pair {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .proof-verdict {
+    gap: 8px;
+  }
+  .proof-verdict > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .proof-equation {
+    padding: 12px;
+  }
+}
+@container page (width < 20rem) {
+  .proof-choice,
+  .proof-verdict,
+  .proof-experiment,
+  .proof-equation {
+    overflow-wrap: anywhere;
+  }
+  .proof-experiment button {
+    max-width: 100%;
+  }
+}
+
+@container page (width < 10rem) {
+  .proof-numbers {
+    grid-template-columns: 1fr;
+  }
+}
+
+#proof-result:focus-visible {
+  outline-offset: -4px;
+  border-radius: 8px;
+}

@@ -1,0 +1,35 @@
+import type { Outcome, Summary } from '../src/shared/contract.js';
+
+export const MAX_BYTES: 1_000_000;
+export type VerifiedSummary = Omit<Summary, 'revision'>;
+export type EvidenceCode =
+  | 'size'
+  | 'json'
+  | 'format'
+  | 'rule'
+  | 'period'
+  | 'count'
+  | 'ticket'
+  | 'duplicate'
+  | 'time'
+  | 'limit'
+  | 'outcome'
+  | 'summary';
+
+export class EvidenceError extends Error {
+  readonly code: EvidenceCode;
+  readonly ticketId?: string;
+  readonly expectedOutcome?: Outcome;
+  readonly reportedOutcome?: Outcome;
+  constructor(code: EvidenceCode, ticketId?: string);
+}
+
+export function verify(value: unknown): VerifiedSummary;
+export function verifyBytes(bytes: Uint8Array): VerifiedSummary;
+export function hasUnambiguousFields(text: string, records: readonly object[]): boolean;
+export function describeRate(
+  result: Pick<
+    VerifiedSummary,
+    'onTime' | 'eligible' | 'adjustedPct' | 'targetPct' | 'meetsTarget'
+  >,
+): string;

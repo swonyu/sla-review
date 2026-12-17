@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EvidenceError, verifyBytes } from '../../scripts/audit.mjs';
 import { verify, describeRate } from '../../scripts/verify.mjs';
 import { openDatabase, queries } from '../../src/server/database.ts';
 import { evidenceFor } from '../../src/client/evidence.ts';
@@ -21,7 +22,9 @@ test('exports replay independently with no private comments', async (t) => {
     report.reviews = [{ revision: 1, note: 'private sample comment' }];
     const json = JSON.stringify(evidenceFor(report));
     assert.doesNotMatch(json, /private sample|reviews|revision/);
-    const { period, adjustedPct, meetsTarget } = verify(JSON.parse(json));
+    const result = verify(JSON.parse(json));
+    assert.deepEqual(verifyBytes(new TextEncoder().encode(json)), result);
+    const { period, adjustedPct, meetsTarget } = result;
     assert.deepEqual(
       [adjustedPct, meetsTarget],
       {
@@ -69,7 +72,7 @@ test('exports replay independently with no private comments', async (t) => {
   for (const change of changes) {
     const bundle = evidenceFor(fixtures[0]);
     change(bundle);
-    assert.throws(() => verify(bundle), assert.AssertionError);
+    assert.throws(() => verify(bundle), EvidenceError);
   }
 });
 

@@ -18,7 +18,7 @@
     "check": "npm run build && npm test && npm run build:demo && npm run test:browser",
     "verify": "node scripts/verify.mjs",
     "reconcile": "tsx scripts/reconcile.ts",
-    "format:check": "prettier --check src scripts tests *.ts index.html *.json"
+    "format:check": "prettier --check src scripts tests *.ts *.html *.json"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",

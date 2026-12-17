@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L23-L51) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L23-L51) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -17,13 +17,18 @@ The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets a
 
 ## Check the calculation
 
-The [standalone verifier](scripts/verify.mjs) only needs Node.js. From the repository root, pass it the JSON file downloaded from the demo.
+[Try a one-millisecond change](https://swonyu.github.io/sla-review/verify.html). The July example has nine on-time tickets, one late ticket and one cancellation. Choose **Subtract 1 ms**. Ticket `T-2607-003` now closes exactly on its deadline, but the file still says late. The checker identifies the ticket and shows both outcomes.
+
+Choose **Restore original** to undo the change or **Choose JSON file** to check the June export on your device. The page reads a file of up to 1 MB in memory. It never uploads or stores the file.
+
+To run the same check from a terminal, keep [verify.mjs](scripts/verify.mjs) and [audit.mjs](scripts/audit.mjs) together. From the repository root, use Node.js without installing packages.
 
 ```sh
+node scripts/verify.mjs examples/july-report.json
 node scripts/verify.mjs path/to/sla-review-2026-06.json
 ```
 
-It recomputes the month in Riyadh time, the eligibility of each ticket, both denominators and the verdict. Change a single cancellation flag in a copy without changing the totals and the check fails. This tests internal consistency. It cannot authenticate a source system or detect records removed before a consistent export was produced.
+The [independent calculation](scripts/audit.mjs) uses timestamps and cancellation flags to rebuild the month, ticket outcomes, denominators and target decision. A match establishes internal consistency. It cannot certify the source or prove the export includes every ticket.
 
 ## Run the full app
 
@@ -54,7 +59,7 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | What if two reviewers save at once? | [Revision check](src/server/database.ts#L139-L155) | [Competing requests](tests/server/app.test.ts) |
 | What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |
-| Can I reproduce the result independently? | [Verifier](scripts/verify.mjs) | [Altered exports](tests/evidence/replay.test.mjs) |
+| Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](src/demo/browser.ts) | [Browser journeys](tests/browser/review.spec.ts) |
 
 ```sh
