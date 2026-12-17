@@ -195,7 +195,7 @@ function VerifyPage({ toggleLanguage }: { toggleLanguage: () => void }) {
           {t('Verification code', 'كود التحقّق')}
         </a>
         <a
-          href="https://github.com/swonyu/sla-review/blob/main/src/server/database.ts#L23-L51"
+          href="https://github.com/swonyu/sla-review/blob/main/src/server/database.ts#L34-L62"
           rel="noreferrer"
         >
           {t('Original SQL rules', 'قواعد الحساب في SQL')}

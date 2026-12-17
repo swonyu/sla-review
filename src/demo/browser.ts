@@ -1,6 +1,7 @@
 // Static demonstrations use precomputed SQL output. No review goes to a server.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { disableStorage, isReadOnly } from '../client/storage';
+import { isFollowUp, resolveFollowUp } from '../shared/followUp';
 import { parseSubmission } from '../server/submission';
 import type { Report, Review, Submission } from '../shared/contract';
 
@@ -19,9 +20,11 @@ function inspectionOnly() {
 }
 
 const database = new Promise<IDBPDatabase<ReviewsDB> | null>((resolve, reject) => {
-  openDB<ReviewsDB>('sla-review.demo.v1', 1, {
-    upgrade(db) {
-      db.createObjectStore('history');
+  // Keep the original database name so notes survive the upgrade. The version
+  // change closes older writers before a follow-up can be assigned.
+  openDB<ReviewsDB>('sla-review.demo.v1', 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion === 0) db.createObjectStore('history');
     },
     blocked() {
       resolve(inspectionOnly());
@@ -39,15 +42,30 @@ const database = new Promise<IDBPDatabase<ReviewsDB> | null>((resolve, reject) =
   }, reject);
 }).catch(inspectionOnly);
 
-function historyFor(period: string, stored: Review[] | undefined) {
+// The oldest visible entry can reference an assignment outside the 20-entry window.
+function matchesPriorDecision(current: Review, previous?: Review) {
+  if (!previous && current.revision > 1) return true;
+  const open = previous?.decision === 'flagged' && previous.followUp;
+  const next = current.followUp;
+  if (!next) return !open;
+  if (current.decision === 'flagged') return true;
+  return open && open.team === next.team && open.task === next.task && open.dueOn === next.dueOn;
+}
+
+function historyFor(period: string, eligible: number, stored: Review[] | undefined) {
   if (stored === undefined) return [];
   if (
     !Array.isArray(stored) ||
-    stored.length > 20 ||
-    stored.some((review, index) => {
-      const { revision, decision, note, createdAt } = review;
+    (stored.length > 0 && (!eligible || stored.length !== Math.min(20, stored[0]?.revision))) ||
+    // A sparse array must fail even when its missing entries are at the end.
+    Array.from(stored).some((review, index) => {
+      if (!review || typeof review !== 'object' || Array.isArray(review)) return true;
+      const { revision, decision, note, createdAt, followUp } = review;
       return (
+        !Number.isSafeInteger(revision) ||
         revision !== stored[0].revision - index ||
+        (followUp !== undefined && !isFollowUp(followUp)) ||
+        !matchesPriorDecision(review, stored[index + 1]) ||
         !parseSubmission({
           period,
           expectedRevision: revision - 1,
@@ -69,7 +87,11 @@ async function readReports() {
   try {
     return await Promise.all(
       sample.map(async ({ summary, tickets }) => {
-        const reviews = historyFor(summary.period, await db.get('history', summary.period));
+        const reviews = historyFor(
+          summary.period,
+          summary.eligible,
+          await db.get('history', summary.period),
+        );
         const revision = reviews[0]?.revision ?? 0;
         return { summary: { ...summary, revision }, tickets, reviews };
       }),
@@ -97,7 +119,6 @@ export async function saveReview(input: Submission): Promise<Review> {
   const { period, decision, note, expectedRevision } = valid;
   const report = sample.find((item) => item.summary.period === period);
   if (!report) fail(404);
-  if (!report.summary.eligible) fail(422);
   const db = await database;
   if (!db || isReadOnly()) fail(503);
 
@@ -105,16 +126,22 @@ export async function saveReview(input: Submission): Promise<Review> {
   try {
     const tx = db.transaction('history', 'readwrite');
     try {
-      const history = historyFor(period, await tx.store.get(period));
+      const history = historyFor(period, report.summary.eligible, await tx.store.get(period));
       if ((history[0]?.revision ?? 0) !== expectedRevision) {
         await tx.done;
         fail(409);
       }
-      const review = {
+      const followUp = resolveFollowUp(history[0], valid);
+      if (!report.summary.eligible || followUp === 'invalid') {
+        await tx.done;
+        fail(422);
+      }
+      const review: Review = {
         revision: expectedRevision + 1,
         decision,
         note,
         createdAt: new Date().toISOString(),
+        ...(followUp && { followUp }),
       };
       await Promise.all([tx.store.put([review, ...history].slice(0, 20), period), tx.done]);
       return review;
@@ -124,7 +151,8 @@ export async function saveReview(input: Submission): Promise<Review> {
       throw error;
     }
   } catch (error) {
-    if ((error as { status?: number }).status === 409) throw error;
+    const status = (error as { status?: number }).status;
+    if (status === 409 || status === 422) throw error;
     inspectionOnly();
     fail(503);
   }

@@ -42,6 +42,12 @@ const schema = buildSchema(`
     decision: Decision!
     note: String!
     createdAt: String!
+    followUp: FollowUp
+  }
+  type FollowUp {
+    team: String!
+    task: String!
+    dueOn: String!
   }
 `);
 
@@ -50,7 +56,7 @@ export async function writeReview(db: PGlite, value: unknown) {
   if (!input) {
     return {
       status: 400,
-      body: { error: 'Invalid review. Check the period, revision, decision and note.' },
+      body: { error: 'Invalid review. Check the period, revision, decision, note and follow-up.' },
     };
   }
 
@@ -60,6 +66,16 @@ export async function writeReview(db: PGlite, value: unknown) {
       return { status: 404, body: { error: 'Unknown reporting period.' } };
     case 'ineligible':
       return { status: 422, body: { error: 'No eligible tickets to review.' } };
+    case 'invalid-follow-up':
+      return {
+        status: 422,
+        body: {
+          error:
+            input.followUp === 'complete'
+              ? 'There is no open assignment to complete.'
+              : 'Revise or complete the open assignment before recording another decision.',
+        },
+      };
     case 'conflict':
       return { status: 409, body: { error: 'Review version mismatch. Reload before saving.' } };
     default:
@@ -89,7 +105,7 @@ export async function queryReports(db: PGlite, value: unknown) {
     throw error;
   }
 
-  // The public graph is acyclic and at most three fields deep. Disallowing
+  // The public graph is acyclic and at most four fields deep. Disallowing
   // aliases and introspection keeps one report and one periods lookup per request.
   const operations = document.definitions.filter((def) => def.kind === Kind.OPERATION_DEFINITION);
   if (operations.length !== 1 || operations[0].operation !== 'query') {

@@ -225,6 +225,10 @@ eachBuild((mode, base) => {
     test('storage cleared with a draft open switches the panel to read only', async ({ page }) => {
       await page.goto(base());
       await draft(page, 'Recoverable review');
+      await page.locator('[value="assign"]').check();
+      await page.locator('#followup-team').selectOption('operations');
+      await page.locator('#followup-task').selectOption('timestamps');
+      await page.locator('#followup-due').fill('2026-01');
       await page.evaluate(
         () =>
           new Promise<void>((resolve, reject) => {
@@ -235,6 +239,11 @@ eachBuild((mode, base) => {
       );
       await expect(page.locator('dialog')).toContainText('Copy your note');
       await expect(page.locator('#note')).toHaveValue('Recoverable review');
+      await expect(page.locator('dialog dd')).toHaveText([
+        'Operations',
+        '2026-01',
+        'Verify source timestamps',
+      ]);
       await expect(page.locator('button[type=submit]')).toHaveCount(0);
     });
 

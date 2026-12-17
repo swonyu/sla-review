@@ -1,0 +1,124 @@
+.open-assignment {
+  column-gap: 16px;
+  overflow-wrap: anywhere;
+}
+.open-assignment > :last-child {
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.review-content .choice {
+  min-height: 44px;
+  padding-block: 9px;
+}
+.review-content form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.assignment-fields {
+  gap: 12px;
+}
+.assignment-fields label {
+  font-weight: 640;
+}
+.assignment-select,
+.assignment-date input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-block-start: 5px;
+  min-height: 44px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 1rem;
+}
+.assignment-select {
+  position: relative;
+}
+.assignment-select select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+}
+.assignment-select:has(:focus-visible) {
+  outline: 3px solid #135bb4;
+  outline-offset: 3px;
+}
+.assignment-select:has([aria-invalid='true']),
+.assignment-date [aria-invalid='true'] {
+  border-color: #a63722;
+}
+.assignment-fields .error {
+  margin-block-start: 4px;
+}
+.assignment-date .help {
+  font-size: 0.8125rem;
+  margin-block: 4px 0;
+}
+.followup-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px 14px;
+  margin-block: 10px 12px;
+  border-radius: 10px;
+  background: var(--subtle);
+  gap: 8px 16px;
+}
+.followup-details > :last-child {
+  grid-column: 1 / -1;
+}
+.followup-details dt {
+  margin-block-end: 2px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+.followup-details dd,
+.followup-details time {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.followup-details time {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+@container panel (width >= 26rem) {
+  .assignment-fields > div {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0 12px;
+  }
+  .assignment-fields :is(.assignment-select, input) {
+    margin-block-start: 0;
+  }
+  .assignment-fields p {
+    grid-column: 2;
+  }
+}
+@container panel (width < 20rem) {
+  .followup-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 520px) {
+  .panel:has(.review-content) {
+    display: block;
+    overflow-y: auto;
+  }
+  .panel:has(.review-content) .panel-head {
+    padding-block: 12px;
+  }
+  .panel:has(.review-content) .panel-head h2 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+  .review-content {
+    overflow: visible;
+  }
+}

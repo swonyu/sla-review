@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -9,14 +9,22 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { Decision, Report, Review } from '../shared/contract';
+import { isFollowUp } from '../shared/followUp';
 import { isReadOnly } from './storage';
 import { browserOnly, loadReport, saveReview } from './api';
 import { useCopy } from './locale';
 import { Panel } from './Panel';
+import { FollowUpDetails, FollowUpFields, type AssignmentDraft } from './FollowUp';
+import './followUp.css';
+
+type Choice = Decision | 'assign' | 'revise' | 'complete';
+type Problem = 'stale' | 'offline' | 'unknown' | 'rejected';
 
 export interface Draft {
   note: string;
-  decision?: Decision;
+  decision?: Choice;
+  assignment?: AssignmentDraft;
+  problem?: Problem;
   expectedRevision: number;
 }
 
@@ -33,14 +41,28 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
   const { summary, reviews } = report;
   const { period, revision } = summary;
   const input = draft ?? { note: '', expectedRevision: revision };
+  const latest = reviews[0];
+  const open = latest?.decision === 'flagged' ? latest.followUp : undefined;
+  const choices: [Choice, string][] = open
+    ? [
+        ['revise', t('Revise assignment', 'تعديل التكليف')],
+        ['complete', t('Mark follow-up complete', 'تسجيل اكتمال المتابعة')],
+      ]
+    : [
+        ['acknowledged', t('Acknowledge the result', 'تأكيد الاطّلاع على النتيجة')],
+        ['flagged', t('Flag for follow-up without a team', 'طلب متابعة دون تحديد فريق')],
+        ['assign', t('Assign to a team', 'تكليف فريق بالمتابعة')],
+      ];
+  const assigning = input.decision === 'assign' || input.decision === 'revise';
+  const completing = input.decision === 'complete';
+  const assignment = input.assignment ?? open ?? { team: '', task: '', dueOn: '' };
   const [showHistory, setShowHistory] = useState(false);
   const composing = !revision || (Boolean(draft) && !showHistory);
   const [stage, setStage] = useState<
-    'idle' | 'saving' | 'saved' | 'refreshing' | 'refreshed' | 'stale' | 'unknown' | 'offline'
-  >('idle');
-  const [checked, setChecked] = useState(false);
-  const firstOption = useRef<HTMLInputElement>(null);
-  const note = useRef<HTMLTextAreaElement>(null);
+    'idle' | 'saving' | 'saved' | 'refreshing' | 'refreshed' | Problem
+  >(input.problem ?? 'idle');
+  const [attempts, setAttempts] = useState(0);
+  const checked = attempts > 0;
   const content = useRef<HTMLDivElement>(null);
   const count = Array.from(input.note.trim()).length;
   const unsupported = /(?![\t\n\r])\p{Cc}|\p{Cs}/u.test(input.note);
@@ -48,26 +70,56 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
   const busy = stage === 'saving' || stage === 'refreshing';
   const stale = stage === 'stale' || input.expectedRevision !== revision;
   const needsRefresh =
-    stale || stage === 'unknown' || stage === 'offline' || stage === 'refreshing';
+    stale ||
+    stage === 'unknown' ||
+    stage === 'rejected' ||
+    stage === 'offline' ||
+    stage === 'refreshing';
 
-  function focusTop() {
-    content.current?.focus();
+  // Focus after the field descriptions and error text have been rendered.
+  useLayoutEffect(() => {
+    if (!attempts) return;
+    const field = content.current?.querySelector<HTMLElement>('form [aria-invalid="true"]');
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center' });
+  }, [attempts]);
+
+  // A translated title can change height between the editor and history.
+  // Scroll after that layout change so status messages stay in view.
+  const focusTop = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusTop.current) return;
+    focusTop.current = false;
+    content.current?.focus({ preventScroll: true });
     content.current?.scrollTo(0, 0);
+    content.current?.scrollIntoView({ block: 'start' });
+  }, [stage, composing]);
+
+  function retainDraft(problem: Problem) {
+    setDraft({ ...input, problem });
+    setStage(problem);
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (isReadOnly() || busy || needsRefresh) return;
-    setChecked(true);
-    if (!input.decision) return firstOption.current?.focus();
-    if (invalid) return note.current?.focus();
+    const followUp = completing
+      ? 'complete'
+      : assigning && isFollowUp(assignment)
+        ? assignment
+        : undefined;
+    if (!input.decision || invalid || (assigning && !followUp)) {
+      setAttempts((value) => value + 1);
+      return;
+    }
     setStage('saving');
     try {
       const review = await saveReview({
         period,
         expectedRevision: input.expectedRevision,
-        decision: input.decision,
+        decision: input.decision === 'acknowledged' || completing ? 'acknowledged' : 'flagged',
         note: input.note.trim(),
+        ...(followUp && { followUp }),
       });
       update({
         ...report,
@@ -75,15 +127,16 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
         reviews: [review, ...reviews].slice(0, 20),
       });
       setDraft();
-      setChecked(false);
+      setAttempts(0);
       setStage('saved');
     } catch (error) {
-      setStage((error as { status?: number })?.status === 409 ? 'stale' : 'unknown');
+      const status = (error as { status?: number })?.status;
+      retainDraft(status === 409 ? 'stale' : status === 422 ? 'rejected' : 'unknown');
     }
-    focusTop();
+    focusTop.current = true;
   }
 
-  // Preserve the note, but require an explicit new choice against the latest review.
+  // Keep draft text and assignment details, but require a new choice after a conflict.
   async function refresh() {
     setStage('refreshing');
     try {
@@ -91,15 +144,19 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
       update(latest.report);
       if (isReadOnly()) {
         setStage('offline');
-        return focusTop();
+        return;
       }
-      setDraft({ note: input.note, expectedRevision: latest.report.summary.revision });
-      setChecked(false);
+      setDraft({
+        note: input.note,
+        assignment: input.assignment,
+        expectedRevision: latest.report.summary.revision,
+      });
+      setAttempts(0);
       setStage('refreshed');
     } catch {
-      setStage('offline');
+      retainDraft('offline');
     }
-    focusTop();
+    focusTop.current = true;
   }
 
   return (
@@ -112,14 +169,17 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
       busy={busy}
     >
       {isReadOnly() ? (
-        <div className="panel-content">
+        <div className="panel-content review-content">
           <p role="alert" className="attention">
             {t(
-              'Browser storage is unavailable. Copy your note before closing. Reload the page to try again.',
-              'تعذّر التخزين في المتصفح. انسخ ملاحظتك قبل الإغلاق، ثم أعد تحميل الصفحة للمحاولة مرة أخرى.',
+              'Browser storage is unavailable. Copy your note and any assignment details before closing. Reload the page to try again.',
+              'تعذّر التخزين في المتصفح. انسخ ملاحظتك وأي تفاصيل للتكليف قبل الإغلاق، ثم أعد تحميل الصفحة للمحاولة مرة أخرى.',
             )}
           </p>
-          <label htmlFor="note">{t('Review note', 'ملاحظة المراجعة')}</label>
+          {(input.assignment || assigning) && <FollowUpDetails value={assignment} />}
+          <label htmlFor="note">
+            {completing ? t('Outcome', 'نتيجة المتابعة') : t('Review note', 'ملاحظة المراجعة')}
+          </label>
           <textarea
             dir="auto"
             id="note"
@@ -130,7 +190,13 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
           />
         </div>
       ) : (
-        <div className="panel-content" tabIndex={-1} ref={content}>
+        <div
+          className="panel-content review-content"
+          tabIndex={0}
+          role="region"
+          aria-labelledby="panel-title"
+          ref={content}
+        >
           <div role="status">
             {stage === 'saved' && (
               <p className="notice success">
@@ -158,15 +224,20 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                       'Couldn’t load the latest review. Your draft is still here.',
                       'تعذّر تحميل آخر مراجعة. مسودتك ما زالت هنا.',
                     )
-                  : stale
+                  : stage === 'rejected'
                     ? t(
-                        'A newer review exists. Load it before saving your draft.',
-                        'توجد مراجعة أحدث. حمّلها قبل حفظ مسودتك.',
+                        'This decision is no longer available. Load the latest review and choose again.',
+                        'لم يعد هذا القرار متاحًا. حمّل آخر مراجعة واختر مجددًا.',
                       )
-                    : t(
-                        'Couldn’t confirm the save. Check the latest review before trying again.',
-                        'تعذّر تأكيد الحفظ. تحقّق من آخر مراجعة قبل إعادة المحاولة.',
-                      )}
+                    : stale
+                      ? t(
+                          'A newer review exists. Load it before saving your draft.',
+                          'توجد مراجعة أحدث. حمّلها قبل حفظ مسودتك.',
+                        )
+                      : t(
+                          'Couldn’t confirm the save. Check the latest review before trying again.',
+                          'تعذّر تأكيد الحفظ. تحقّق من آخر مراجعة قبل إعادة المحاولة.',
+                        )}
               </p>
               <button
                 id="refresh-review"
@@ -189,7 +260,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
               <bdi dir="ltr">{summary.adjustedPct?.toFixed(1)}%</bdi>
             </span>
           </div>
-          {composing && revision > 0 && <HistoryItem review={reviews[0]} />}
+          {composing && revision > 0 && <HistoryItem review={latest} current />}
           {composing ? (
             <form noValidate onSubmit={submit}>
               <fieldset
@@ -197,20 +268,22 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                 aria-describedby={checked && !input.decision ? 'choice-error' : undefined}
               >
                 <legend>{t('Decision', 'القرار')}</legend>
-                {(['acknowledged', 'flagged'] as const).map((choice, i) => (
+                {choices.map(([choice, label]) => (
                   <label className="choice" key={choice}>
                     <input
-                      ref={!i ? firstOption : undefined}
+                      aria-invalid={checked && !input.decision}
                       type="radio"
                       name="decision"
                       required
                       value={choice}
                       checked={input.decision === choice}
-                      onChange={() => setDraft({ ...input, decision: choice })}
+                      onChange={() => {
+                        setAttempts(0);
+                        setStage((value) => (value === 'refreshed' ? 'idle' : value));
+                        setDraft({ ...input, decision: choice });
+                      }}
                     />
-                    {!i
-                      ? t('Acknowledge the result', 'تأكيد الاطّلاع على النتيجة')
-                      : t('Flag for follow-up', 'طلب متابعة')}
+                    {label}
                   </label>
                 ))}
                 {checked && !input.decision && (
@@ -219,27 +292,45 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                   </p>
                 )}
               </fieldset>
+              {assigning && (
+                <FollowUpFields
+                  value={assignment}
+                  onChange={(value) => setDraft({ ...input, assignment: value })}
+                  checked={checked}
+                  busy={busy}
+                />
+              )}
               <div className="note-label">
-                <label htmlFor="note">{t('Review note', 'ملاحظة المراجعة')}</label>
+                <label htmlFor="note">
+                  {completing
+                    ? t('Outcome', 'نتيجة المتابعة')
+                    : t('Review note', 'ملاحظة المراجعة')}
+                </label>
                 <span id="length" dir="ltr">
                   {count} / 500
                 </span>
               </div>
               <textarea
-                ref={note}
                 id="note"
                 required
                 dir="auto"
-                rows={4}
+                rows={assigning ? 3 : 4}
                 disabled={busy}
                 value={input.note}
                 onChange={(event) => setDraft({ ...input, note: event.target.value })}
                 aria-invalid={checked && invalid}
                 aria-describedby={'length help' + (checked && invalid ? ' note-error' : '')}
-                placeholder={t(
-                  'Explain your decision in 3 to 500 characters',
-                  'اشرح سبب القرار في 3 إلى 500 حرف',
-                )}
+                placeholder={
+                  completing
+                    ? t(
+                        'What did the team find? Use 3 to 500 characters.',
+                        'ما الذي توصّل إليه الفريق؟ اكتب من 3 إلى 500 حرف.',
+                      )
+                    : t(
+                        'Explain your decision in 3 to 500 characters',
+                        'اشرح سبب القرار في 3 إلى 500 حرف',
+                      )
+                }
               />
               {checked && invalid && (
                 <p role="alert" className="error" id="note-error">
@@ -256,18 +347,27 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
               )}
               <p className="help" id="help">
                 {browserOnly
+                  ? t('Reviews stay in this browser.', 'تُحفظ المراجعات في هذا المتصفح فقط.')
+                  : t('Reviews stay on this device.', 'تُحفظ المراجعات على هذا الجهاز فقط.')}{' '}
+                {assigning || completing
                   ? t(
-                      'Reviews stay in this browser. Don’t enter personal details.',
-                      'تُحفظ المراجعات في هذا المتصفح فقط. تجنّب إدخال معلومات شخصية.',
+                      'Use fictional details only. No one is notified.',
+                      'استخدم بيانات وهمية فقط. لن تُرسل أي إشعارات.',
                     )
                   : t(
-                      'This adds a local history entry. Tickets and rates stay unchanged.',
-                      'يُضاف القرار إلى السجل المحلي دون تغيير التذاكر أو النسب.',
+                      'Use fictional details only. Tickets and rates stay unchanged.',
+                      'استخدم بيانات وهمية فقط. لن تتغيّر التذاكر أو النسب.',
                     )}
               </p>
               <button type="submit" className="primary" disabled={busy || needsRefresh}>
                 <Check />
-                {stage === 'saving' ? t('Saving…', 'جارٍ الحفظ…') : t('Save review', 'حفظ المراجعة')}
+                {stage === 'saving'
+                  ? t('Saving…', 'جارٍ الحفظ…')
+                  : completing
+                    ? t('Complete follow-up', 'إتمام المتابعة')
+                    : assigning
+                      ? t('Save assignment', 'حفظ التكليف')
+                      : t('Save review', 'حفظ المراجعة')}
               </button>
               {revision > 0 && (
                 <button
@@ -276,7 +376,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                   disabled={busy}
                   onClick={() => {
                     setShowHistory(true);
-                    focusTop();
+                    focusTop.current = true;
                   }}
                 >
                   <History />
@@ -287,6 +387,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
           ) : (
             <>
               <button
+                id="add-review"
                 className="primary wide"
                 type="button"
                 onClick={() => {
@@ -295,11 +396,15 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                     setDraft({ note: '', expectedRevision: revision });
                     setStage('idle');
                   }
-                  focusTop();
+                  focusTop.current = true;
                 }}
               >
                 <PencilLine />
-                {draft ? t('Resume review', 'إكمال المراجعة') : t('Add review', 'إضافة مراجعة')}
+                {draft
+                  ? t('Resume review', 'إكمال المراجعة')
+                  : open
+                    ? t('Update follow-up', 'تحديث المتابعة')
+                    : t('Add review', 'إضافة مراجعة')}
               </button>
               <div className="history-head">
                 <History />
@@ -308,8 +413,8 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                   {reviews.length} / {revision}
                 </bdi>
               </div>
-              {reviews.map((review) => (
-                <HistoryItem key={review.revision} review={review} />
+              {reviews.map((review, index) => (
+                <HistoryItem key={review.revision} review={review} current={index === 0} />
               ))}
             </>
           )}
@@ -319,17 +424,29 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
   );
 }
 
-function HistoryItem({ review }: { review: Review }) {
+function HistoryItem({ review, current }: { review: Review; current: boolean }) {
   const { t, dateWithYear, time, decision } = useCopy();
+  const completed = review.followUp && review.decision === 'acknowledged';
+  const title = completed
+    ? t('Follow-up completed', 'اكتملت المتابعة')
+    : review.followUp
+      ? current
+        ? t('Open follow-up', 'متابعة مفتوحة')
+        : t('Follow-up assigned', 'أُسندت المتابعة إلى فريق')
+      : review.decision === 'flagged'
+        ? t('Flagged without a team', 'طلب متابعة دون تحديد فريق')
+        : decision(review.decision);
   return (
     <article className="history-item">
       <h3 className={review.decision}>
         {review.decision === 'flagged' ? <Flag /> : <CheckCircle2 />}
-        {decision(review.decision)}
+        {title}
         <span>
           {t('Revision', 'المراجعة')} {review.revision}
         </span>
       </h3>
+      {review.followUp && <FollowUpDetails value={review.followUp} />}
+      {completed && <strong>{t('Outcome', 'نتيجة المتابعة')}</strong>}
       <p dir="auto">{review.note}</p>
       <time dateTime={review.createdAt}>
         {dateWithYear(review.createdAt)} · {time(review.createdAt)} {t('Riyadh', 'بتوقيت الرياض')}

@@ -14,7 +14,7 @@ A ticket belongs to its closing month in `Asia/Riyadh`. An opening on 31 May wit
 | May | 30 | 6 | 4 | 40 | 36 | 75.0% | 83.3% | Missed |
 | April | 0 | 0 | 8 | 8 | 0 | No rate | No rate | No decision |
 
-The [SQL views](../src/server/database.ts#L23-L51) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
+The [SQL views](../src/server/database.ts#L34-L62) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
 
 The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 tickets. That displays as 90.0% at one decimal place. The underlying result is below 90%, so the target was missed.
 
@@ -34,10 +34,20 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 
 1. The [React client](../src/client/api.ts) requests the period list, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
-3. [Review submission](../src/server/database.ts#L139-L155) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note.
+3. [Review submission](../src/server/database.ts#L158-L195) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
+
+## Follow-up lifecycle
+
+A flagged decision may include a team, a task and a Gregorian due date. The date has no time zone or time of day. The [submission parser](../src/server/submission.ts) validates the fields. The [transition rules](../src/shared/followUp.ts) run after the revision check inside the transaction.
+
+While an assignment is open, the next revision must either supply the full revised assignment or acknowledge completion with `"followUp":"complete"` and an outcome note. The service copies the details from the latest revision. A client cannot close a newer assignment with stale details. A flag without a team remains valid when no assignment is open.
+
+The SQL write appends a review and its optional child row in the same transaction. The [rollback test](../tests/server/followUp.test.ts) forces the child insert to fail and then retries the same revision. The public demo uses one read/write transaction per save in IndexedDB. Its version upgrade preserves existing notes and prevents an older tab from overwriting new assignments. A blocked upgrade switches the tab to inspection only. The two builds share validation and transition rules.
+
+No email, reminders or identities are involved. The report can show who is responsible by team. It cannot prove that a person completed the work. [Two-tab test](../tests/browser/followUp.spec.ts)
 
 ## Requests
 
@@ -48,7 +58,7 @@ curl -fsS http://127.0.0.1:4173/api/health
 
 curl -fsS http://127.0.0.1:4173/graphql \
   -H 'Content-Type: application/json' \
-  -d '{"query":"query Month($p: String!) { report(period: $p) { summary { period revision onTime eligible adjustedPct meetsTarget } } }","variables":{"p":"2026-06"}}'
+  -d '{"query":"query Month($p: String!) { report(period: $p) { summary { period revision onTime eligible adjustedPct meetsTarget } reviews { revision decision followUp { team task dueOn } } } }","variables":{"p":"2026-06"}}'
 ```
 
 Use the revision returned by the read. This example assumes June has no reviews. Run it twice with revision zero to reproduce a conflict.
@@ -56,7 +66,15 @@ Use the revision returned by the read. This example assumes June has no reviews.
 ```sh
 curl -i http://127.0.0.1:4173/api/reviews \
   -H 'Content-Type: application/json' \
-  -d '{"period":"2026-06","expectedRevision":0,"decision":"flagged","note":"Confirm that all eight cancellations are excluded."}'
+  -d '{"period":"2026-06","expectedRevision":0,"decision":"flagged","note":"Confirm that all eight cancellations are excluded.","followUp":{"team":"reporting","task":"exclusions","dueOn":"2026-07-10"}}'
+```
+
+If that assignment was the first review, its revision is now 1. Read it back with the same query. To close it, use the following request.
+
+```sh
+curl -i http://127.0.0.1:4173/api/reviews \
+  -H 'Content-Type: application/json' \
+  -d '{"period":"2026-06","expectedRevision":1,"decision":"acknowledged","followUp":"complete","note":"All eight cancellations match the source."}'
 ```
 
 | Result | Meaning |
@@ -65,7 +83,7 @@ curl -i http://127.0.0.1:4173/api/reviews \
 | 400 | The submission or query failed validation. |
 | 404 | The submission names a month outside the dataset. |
 | 409 | The expected revision is stale. Read again before choosing a decision. |
-| 422 | The month has no eligible tickets to review. |
+| 422 | The month has no eligible tickets, or the requested change conflicts with the current assignment. |
 
 The decision is `flagged` or `acknowledged`. A trimmed note must contain 3 to 500 Unicode code points. The server accepts one bounded GraphQL read operation per request with no aliases or introspection. It limits JSON requests to 16 KiB. See the [schema](../src/server/api.ts) and [HTTP tests](../tests/server/app.test.ts).
 

@@ -1,4 +1,5 @@
 import type { Submission } from '../shared/contract.js';
+import { isFollowUp } from '../shared/followUp.js';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -9,9 +10,11 @@ export function isPeriod(value: unknown): value is string {
 }
 
 export function parseSubmission(value: unknown): Submission | null {
-  if (!isRecord(value) || Object.keys(value).length !== 4) return null;
-  const { period, expectedRevision, decision, note } = value;
+  if (!isRecord(value)) return null;
+  const { period, expectedRevision, decision, note, followUp } = value;
+  const hasFollowUp = Object.hasOwn(value, 'followUp');
   if (
+    Object.keys(value).length !== (hasFollowUp ? 5 : 4) ||
     !isPeriod(period) ||
     typeof expectedRevision !== 'number' ||
     !Number.isInteger(expectedRevision) ||
@@ -26,5 +29,11 @@ export function parseSubmission(value: unknown): Submission | null {
   const trimmed = note.trim();
   const length = [...trimmed].length;
   if (length < 3 || length > 500) return null;
-  return { period, expectedRevision, decision, note: trimmed };
+  const input: Submission = { period, expectedRevision, decision, note: trimmed };
+  if (hasFollowUp) {
+    if (decision === 'flagged' && isFollowUp(followUp)) input.followUp = followUp;
+    else if (decision === 'acknowledged' && followUp === 'complete') input.followUp = followUp;
+    else return null;
+  }
+  return input;
 }

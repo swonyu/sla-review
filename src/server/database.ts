@@ -1,6 +1,7 @@
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { isPeriod } from './submission.js';
 import type { Report, Review, Submission, Summary, Ticket } from '../shared/contract.js';
+import { resolveFollowUp } from '../shared/followUp.js';
 
 const schema = `
   CREATE TABLE IF NOT EXISTS tickets (
@@ -18,6 +19,16 @@ const schema = `
     note text NOT NULL CHECK (char_length(note) BETWEEN 3 AND 500),
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (period, revision)
+  );
+
+  CREATE TABLE IF NOT EXISTS review_followups (
+    period text NOT NULL,
+    revision integer NOT NULL,
+    team text NOT NULL CHECK (team IN ('reporting', 'operations', 'quality')),
+    task text NOT NULL CHECK (task IN ('exclusions', 'deadlines', 'timestamps')),
+    due_on date NOT NULL CHECK (due_on BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+    PRIMARY KEY (period, revision),
+    FOREIGN KEY (period, revision) REFERENCES reviews (period, revision)
   );
 
   CREATE OR REPLACE VIEW outcomes AS
@@ -100,6 +111,19 @@ function serializeReview(row: ReviewRow): Review {
   return { ...row, createdAt: row.createdAt.toISOString() };
 }
 
+async function recentReviews(tx: Transaction, period: string, limit: number) {
+  const { rows } = await tx.query<ReviewRow>(
+    `SELECT revision, decision, note, created_at AS "createdAt",
+            CASE WHEN team IS NOT NULL THEN json_build_object(
+              'team', team, 'task', task, 'dueOn', to_char(due_on, 'YYYY-MM-DD')
+            ) END AS "followUp"
+     FROM reviews LEFT JOIN review_followups USING (period, revision)
+     WHERE period = $1 ORDER BY revision DESC LIMIT $2`,
+    [period, limit],
+  );
+  return rows.map(serializeReview);
+}
+
 export function queries(tx: Transaction) {
   return {
     async periods(): Promise<Summary[]> {
@@ -118,11 +142,6 @@ export function queries(tx: Transaction) {
          FROM outcomes WHERE period = $1 ORDER BY closed_at, id`,
         [period],
       );
-      const reviews = await tx.query<ReviewRow>(
-        `SELECT revision, decision, note, created_at AS "createdAt"
-         FROM reviews WHERE period = $1 ORDER BY revision DESC LIMIT 20`,
-        [period],
-      );
       return {
         summary,
         tickets: tickets.rows.map((row) => ({
@@ -130,33 +149,47 @@ export function queries(tx: Transaction) {
           openedAt: row.openedAt.toISOString(),
           closedAt: row.closedAt.toISOString(),
         })),
-        reviews: reviews.rows.map(serializeReview),
+        reviews: await recentReviews(tx, period, 20),
       };
     },
   };
 }
 
-// One statement checks the latest revision and appends its successor. The
-// composite primary key also protects against concurrent inserts of that revision.
 export async function submit(
   db: PGlite,
   input: Submission,
-): Promise<Review | 'unknown-period' | 'ineligible' | 'conflict'> {
+): Promise<Review | 'unknown-period' | 'ineligible' | 'conflict' | 'invalid-follow-up'> {
   const { period, expectedRevision, decision, note } = input;
-  const {
-    rows: [review],
-  } = await db.query<ReviewRow>(
-    `INSERT INTO reviews (period, revision, decision, note)
-     SELECT period, revision + 1, $3, $4 FROM summaries
-     WHERE period = $1 AND revision = $2 AND eligible > 0
-     ON CONFLICT (period, revision) DO NOTHING
-     RETURNING revision, decision, note, created_at AS "createdAt"`,
-    [period, expectedRevision, decision, note],
-  );
-  if (review) return serializeReview(review);
-  const {
-    rows: [summary],
-  } = await db.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
-  if (!summary) return 'unknown-period';
-  return summary.eligible ? 'conflict' : 'ineligible';
+  return db.transaction(async (tx) => {
+    const {
+      rows: [summary],
+    } = await tx.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
+    if (!summary) return 'unknown-period';
+    if (summary.revision !== expectedRevision) return 'conflict';
+    if (!summary.eligible) return 'ineligible';
+
+    const [latest] = await recentReviews(tx, period, 1);
+    const followUp = resolveFollowUp(latest, input);
+    if (followUp === 'invalid') return 'invalid-follow-up';
+
+    // Only the writer that wins this revision can append its assignment.
+    const {
+      rows: [review],
+    } = await tx.query<ReviewRow>(
+      `INSERT INTO reviews (period, revision, decision, note)
+       SELECT period, revision + 1, $3, $4 FROM summaries
+       WHERE period = $1 AND revision = $2 AND eligible > 0
+       ON CONFLICT (period, revision) DO NOTHING
+       RETURNING revision, decision, note, created_at AS "createdAt"`,
+      [period, expectedRevision, decision, note],
+    );
+    if (!review) return 'conflict';
+    if (!followUp) return serializeReview(review);
+    await tx.query(
+      `INSERT INTO review_followups (period, revision, team, task, due_on)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [period, review.revision, followUp.team, followUp.task, followUp.dueOn],
+    );
+    return { ...serializeReview(review), followUp };
+  });
 }

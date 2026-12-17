@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 
 import { createApp } from '../../src/server/app.js';
-import type { Report, Summary, Submission } from '../../src/shared/contract.js';
+import type { FollowUp, Report, Review, Summary, Submission } from '../../src/shared/contract.js';
 
 const summaryFields = `
   period total onTime late cancelled eligible targetPct reportedPct adjustedPct meetsTarget revision
@@ -27,6 +27,8 @@ const submission: Submission = {
   decision: 'flagged',
   note: 'Check exclusions.',
 };
+
+const assignment: FollowUp = { team: 'reporting', task: 'exclusions', dueOn: '2028-02-29' };
 
 async function start(t: TestContext, dataDir?: string) {
   const app = await createApp({ dataDir });
@@ -125,6 +127,97 @@ test('two simultaneous submissions for one revision yield one decision and one c
   assert.equal(periods[1].revision, 0);
   assert.deepEqual(report.tickets, original.report?.tickets);
   assert.equal((await save(submission)).status, 409);
+});
+
+test('assignments require exact codes, a real calendar day and the matching decision', async (t) => {
+  const { save } = await start(t);
+  const invalidDates = [
+    '0000-01-01',
+    '1900-02-29',
+    '2026-04-31',
+    '2026-13-01',
+    '2026-01-00',
+    '2026-1-01',
+    '2026-01-01 ',
+    ' 2026-01-01',
+    '2026-01-01T00:00:00Z',
+    '10000-01-01',
+  ];
+  for (const followUp of [
+    null,
+    [],
+    'complete',
+    { team: 'reporting' },
+    { ...assignment, extra: true },
+    { ...assignment, team: 'other' },
+    { ...assignment, task: 'other' },
+    ...invalidDates.map((dueOn) => ({ ...assignment, dueOn })),
+  ]) {
+    assert.equal((await save({ ...submission, followUp })).status, 400);
+  }
+  const request = { ...submission, followUp: assignment };
+  assert.equal((await save({ ...request, decision: 'acknowledged' })).status, 400);
+  assert.equal((await save({ ...request, extra: true })).status, 400);
+  assert.equal((await save({ ...request, period: '2026-04' })).status, 422);
+  assert.equal((await save(request)).status, 201);
+});
+
+test('only the winning assignment can be revised or explicitly completed', async (t) => {
+  const { save, read, post } = await start(t);
+  const original = await read(submission.period);
+  const complete = {
+    ...submission,
+    decision: 'acknowledged',
+    followUp: 'complete',
+    note: 'تأكدنا من وقت الإغلاق',
+  };
+  assert.equal((await save(complete)).status, 422);
+
+  const revised: FollowUp = { team: 'quality', task: 'timestamps', dueOn: '2000-02-29' };
+  const attempts = [assignment, { team: 'operations', task: 'deadlines', dueOn: '2026-06-09' }];
+  const responses = await Promise.all(
+    attempts.map((followUp) => save({ ...submission, followUp })),
+  );
+  assert.deepEqual(responses.map((item) => item.status).sort(), [201, 409]);
+  const winner = responses.findIndex((item) => item.status === 201);
+  const first = (await responses[winner].json()) as Review;
+  assert.equal(first.revision, 1);
+  assert.deepEqual(first.followUp, attempts[winner]);
+  assert.equal((await save({ ...submission, period: '2026-05' })).status, 201);
+  assert.equal((await save({ ...complete, period: '2026-05', expectedRevision: 1 })).status, 422);
+  assert.equal((await save(submission)).status, 409);
+  for (const decision of ['acknowledged', 'flagged']) {
+    assert.equal((await save({ ...submission, decision, expectedRevision: 1 })).status, 422);
+  }
+  const changed = await save({ ...submission, expectedRevision: 1, followUp: revised });
+  assert.equal(changed.status, 201);
+  assert.equal((await save({ ...complete, expectedRevision: 1 })).status, 409);
+  const done = await save({ ...complete, expectedRevision: 2 });
+  assert.equal(done.status, 201);
+  const receipt = (await done.json()) as Review;
+  assert.equal(receipt.note, complete.note);
+  assert.equal(receipt.decision, 'acknowledged');
+  assert.deepEqual(receipt.followUp, revised);
+  assert.equal(
+    (await save({ ...submission, expectedRevision: 2, followUp: assignment })).status,
+    409,
+  );
+  assert.equal((await save({ ...complete, expectedRevision: 2 })).status, 409);
+  assert.equal((await save({ ...complete, expectedRevision: 3 })).status, 422);
+
+  const response = await post('/graphql', {
+    query:
+      '{ report(period: "2026-06") { reviews { revision decision note createdAt followUp { team task dueOn } } } }',
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    data: { report: { reviews: [receipt, await changed.json(), first] } },
+  });
+  assert.deepEqual((await read(submission.period)).report?.tickets, original.report?.tickets);
+  assert.equal(
+    (await save({ ...submission, expectedRevision: 3, followUp: assignment })).status,
+    201,
+  );
 });
 
 test('only eligible periods accept a strict submission and a trimmed 3 to 500 code point note', async (t) => {

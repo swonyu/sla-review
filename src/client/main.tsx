@@ -22,6 +22,7 @@ import { PolicyPanel } from './PolicyPanel';
 import { readPolicyLink } from './policyLink';
 import { ComparePanel } from './ComparePanel';
 import { Investigation } from './Investigation';
+import { OpenAssignment } from './FollowUp';
 import { ReviewPanel, type Draft } from './ReviewPanel';
 
 function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
@@ -158,7 +159,10 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
             <div className="actions">
               {latest && (
                 <span className={'last ' + latest.decision}>
-                  {decision(latest.decision)} · {latest.revision}
+                  {latest.followUp && latest.decision === 'acknowledged'
+                    ? t('Follow-up completed', 'اكتملت المتابعة')
+                    : decision(latest.decision)}{' '}
+                  · {latest.revision}
                 </span>
               )}
               <button
@@ -192,6 +196,9 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
           )}
         </div>
 
+        {!readOnly && latest?.decision === 'flagged' && latest.followUp && (
+          <OpenAssignment value={latest.followUp} />
+        )}
         {failed ? (
           <div className="notice failure" role="alert">
             <AlertCircle />

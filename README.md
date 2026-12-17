@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L23-L51) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -11,9 +11,17 @@
 1. Choose **8 cancelled tickets** to see which records the agreement excludes. Open a ticket to inspect its timestamps and the reason for its classification.
 2. Choose **Compare months**. May still misses the target after the correction. April has no eligible tickets, so it gets no rate or verdict.
 3. Open June in two tabs. Save a review in one and try to save a different decision in the other. The second tab keeps your note and asks you to check the newer review.
-4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Notes stay out of the export.
+4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Review notes and assignments stay out of the export.
 
 The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets and a snapshot of the SQL results. Each browser keeps its own last 20 reviews per month. Use sample notes only. The [local app](#run-the-full-app) runs the Node.js service with persistent PostgreSQL storage.
+
+## Who checks a disputed result?
+
+In June, choose **Review** and **Assign to a team**. Pick **Reporting**, **Check cancellation exclusions** and a due date. Enter a sample note and choose **Save assignment**. Close the history. The report now shows the team, task and due date.
+
+Open **Review history** and choose **Update follow-up**. Change the assignment or select **Mark follow-up complete** and record the outcome. The history preserves both versions. The [follow-up rules](src/shared/followUp.ts) keep an open assignment from disappearing if another client submits a plain review. No one receives a message.
+
+[See how the API handles a conflict](docs/engineering.md#requests) · [Run through the two-tab case](tests/browser/followUp.spec.ts)
 
 ## How far did May miss?
 
@@ -66,7 +74,8 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | --- | --- | --- |
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
-| What if two reviewers save at once? | [Revision check](src/server/database.ts#L139-L155) | [Competing requests](tests/server/app.test.ts) |
+| What if two reviewers save at once? | [Revision check](src/server/database.ts#L158-L195) | [Competing requests](tests/server/app.test.ts) |
+| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L158-L195) | [Rollback and retry](tests/server/followUp.test.ts) |
 | What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](src/demo/browser.ts) | [Browser journeys](tests/browser/review.spec.ts) |

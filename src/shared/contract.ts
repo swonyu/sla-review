@@ -25,11 +25,18 @@ export interface Ticket {
   outcome: Outcome;
 }
 
+export interface FollowUp {
+  team: 'reporting' | 'operations' | 'quality';
+  task: 'exclusions' | 'deadlines' | 'timestamps';
+  dueOn: string; // Calendar day (YYYY-MM-DD)
+}
+
 export interface Review {
   revision: number;
   decision: Decision;
   note: string;
   createdAt: string;
+  followUp?: FollowUp | null;
 }
 
 export interface Report {
@@ -43,4 +50,5 @@ export interface Submission {
   expectedRevision: number;
   decision: Decision;
   note: string;
+  followUp?: FollowUp | 'complete';
 }

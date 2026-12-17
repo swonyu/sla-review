@@ -9,7 +9,7 @@ const query = `query Investigation($period: String!) {
   report(period: $period) {
     summary { ${summary} }
     tickets { id openedAt closedAt limitMinutes elapsedMinutes cancelled outcome }
-    reviews { revision decision note createdAt }
+    reviews { revision decision note createdAt followUp { team task dueOn } }
   }
 }`;
 
