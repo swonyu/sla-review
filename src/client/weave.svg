@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 410" fill="none">
+  <defs>
+    <linearGradient id="sea" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#046581" stop-opacity="0"/>
+      <stop offset=".32" stop-color="#135572"/>
+      <stop offset=".49" stop-color="#34d7ca"/>
+      <stop offset=".59" stop-color="#004e67"/>
+      <stop offset=".66" stop-color="#208eac"/>
+      <stop offset=".73" stop-color="#92ffff"/>
+      <stop offset=".78" stop-color="#099993"/>
+      <stop offset=".89" stop-color="#184969"/>
+      <stop offset="1" stop-color="#55dacf"/>
+    </linearGradient>
+    <linearGradient id="sand">
+      <stop stop-color="#5d3c1f" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#493a2e"/>
+      <stop offset=".61" stop-color="#f9d993"/>
+      <stop offset=".72" stop-color="#7b5940"/>
+      <stop offset=".86" stop-color="#507f7c"/>
+      <stop offset="1" stop-color="#06567d" stop-opacity="0"/>
+    </linearGradient>
+    <g id="strands" stroke="url(#sea)">
+      <path d="M2 355C335 413 485 3 705 127S895 217 1080-28"/>
+      <path d="M2 363C335 414 487 5 705 127S895 211 1080-43" opacity=".66"/>
+      <path d="M2 371C335 416 489 7 705 127S895 205 1080-58" opacity=".4"/>
+      <path d="M2 379C335 418 492 9 705 127S895 199 1080-73" opacity=".7"/>
+    </g>
+    <g id="filament">
+      <use xlink:href="#strands" stroke-width="1.5"/>
+      <use xlink:href="#strands" transform="rotate(-2 705 127)"/>
+      <use xlink:href="#strands" transform="rotate(-4 705 127)" stroke-width=".7"/>
+      <use xlink:href="#strands" transform="rotate(-6 705 127)" stroke-width="2" opacity=".7"/>
+      <use xlink:href="#strands" transform="rotate(-8 705 127)" stroke-width=".6"/>
+    </g>
+    <g id="wire">
+      <use xlink:href="#filament" opacity=".54"/>
+      <use xlink:href="#filament" transform="rotate(-10 762 530)" opacity=".8"/>
+      <use xlink:href="#filament" transform="rotate(-20 762 530)" opacity=".63"/>
+      <use xlink:href="#filament" transform="rotate(-30 762 530)" opacity=".48"/>
+      <path d="M3 358C311 372 403 97 591 124S973 320 1030-50" stroke="url(#sand)" stroke-width="1.5"/>
+      <path d="M3 367C309 371 402 96 591 126S970 326 1038-50" stroke="url(#sand)" stroke-width=".75"/>
+    </g>
+  </defs>
+  <use xlink:href="#wire" transform="translate(102 345) scale(1.06 -1.2)" opacity=".65"/>
+  <use xlink:href="#wire" transform="translate(0 15)"/>
+  <use xlink:href="#wire" transform="translate(205 -90) rotate(12 660 178)" opacity=".45"/>
+</svg>

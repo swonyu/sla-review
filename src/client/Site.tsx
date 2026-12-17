@@ -1,10 +1,16 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { Globe2, Moon, Sun } from 'lucide-react';
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/noto-sans-arabic';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-300.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
 import './theme.css';
 import './style.css';
 import './dashboard.css';
+import './navigation.css';
 import mark from './mark.svg';
 import { initialLanguage, LanguageContext, useCopy } from './locale';
 
@@ -57,7 +63,7 @@ function ThemeSwitch() {
     document.documentElement.dataset.theme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#0c1115' : '#f4f7f6');
+      ?.setAttribute('content', dark ? '#020609' : '#f3f7f6');
   }, [dark, theme]);
 
   function toggle() {
@@ -86,11 +92,11 @@ function ThemeSwitch() {
 
 export function Header({
   toggleLanguage,
-  label,
+  navigation,
   children,
 }: {
   toggleLanguage: () => void;
-  label?: string;
+  navigation: ReactNode;
   children: ReactNode;
 }) {
   const { t, ar } = useCopy();
@@ -116,21 +122,22 @@ export function Header({
                 'SLA Review'
               )}
             </div>
-            {label && <span className="sample">{label}</span>}
           </div>
+          {navigation}
           <div className="utilities">
-            {children}
             <ThemeSwitch />
             <button
               id="language"
+              aria-label={ar ? 'EN · English' : 'العربية'}
               lang={ar ? 'en' : 'ar'}
               type="button"
               className="language"
               onClick={toggleLanguage}
             >
               <Globe2 />
-              {ar ? 'English' : 'العربية'}
+              {ar ? 'EN' : 'العربية'}
             </button>
+            {children}
           </div>
         </div>
       </header>

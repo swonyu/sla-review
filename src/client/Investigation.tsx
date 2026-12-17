@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CircleCheck, CircleMinus, CircleX, MousePointer2 } from 'lucide-react';
 import type { Outcome, Report, Summary, Ticket } from '../shared/contract';
 import { arabicTickets, latinDigits, useCopy } from './locale';
+import { RateGauge } from './RateGauge';
 import { TicketLog } from './TicketLog';
 import { TicketPanel } from './TicketPanel';
 
@@ -105,10 +106,13 @@ function Comparison({ summary, showCancelled }: { summary: Summary; showCancelle
           </span>
         </p>
       </div>
-      <bdi className="score" dir="ltr">
-        {adjustedPct?.toFixed(1)}
-        <span>%</span>
-      </bdi>
+      <div className="instrument">
+        <RateGauge onTime={onTime} eligible={eligible} target={targetPct} />
+        <bdi className="score" dir="ltr">
+          {adjustedPct?.toFixed(1)}
+          <span>%</span>
+        </bdi>
+      </div>
       <p className="fraction">
         {t(
           `${onTime} of ${eligible} eligible tickets on time`,

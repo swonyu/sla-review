@@ -45,7 +45,7 @@
   padding: 16px 20px;
   border-radius: 13px;
   color: #d7e9e6;
-  background: var(--hero);
+  background: #072c31;
   font-variant-numeric: tabular-nums;
 }
 .rule-score dl {

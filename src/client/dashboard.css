@@ -15,167 +15,6 @@
 main:focus {
   outline: none;
 }
-.masthead {
-  background: var(--surface);
-  border-block-end: 1px solid var(--line);
-}
-.mast-content,
-.utilities,
-.brand-group,
-.brand,
-.page-title,
-.score-heading,
-.verdict,
-.report-tools {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.mast-content {
-  justify-content: space-between;
-  padding-block: 11px;
-  min-height: 68px;
-  gap: 6px;
-}
-.brand-group {
-  gap: 16px;
-}
-.brand {
-  flex-wrap: nowrap;
-  font-weight: 730;
-  font-size: 1.2rem;
-  gap: 10px;
-  color: var(--ink);
-}
-.brand:lang(en) {
-  letter-spacing: -0.04em;
-}
-.brand img {
-  width: 32px;
-  height: 32px;
-}
-.sample {
-  padding-inline-start: 16px;
-  border-inline-start: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.utilities {
-  gap: 4px;
-  margin-inline-start: auto;
-}
-.utilities a {
-  text-decoration: none;
-  color: var(--ink);
-}
-.utilities .language {
-  padding-inline: 10px;
-}
-#theme {
-  padding: 0;
-  width: 44px;
-}
-.page-title {
-  gap: 16px;
-  padding-block: 28px 20px;
-  color: var(--ink);
-  justify-content: space-between;
-}
-.page-title h1 {
-  font-size: clamp(1.7rem, 2.5vw, 2.15rem);
-  line-height: 1.3;
-}
-
-/* Keep the decision, its denominator and the source records together. */
-.overview {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  isolation: isolate;
-}
-.comparison {
-  color: white;
-  background: linear-gradient(112deg, var(--hero), var(--hero-edge));
-  border-start-start-radius: var(--radius);
-  padding: var(--pad);
-  display: grid;
-  align-content: center;
-  --highlight: #a4efc9;
-  overflow-wrap: anywhere;
-}
-.comparison.missed {
-  --highlight: #ffbe8f;
-}
-.score-heading {
-  gap: 8px 12px;
-  justify-content: space-between;
-}
-.score-heading h2 {
-  font-size: 1rem;
-  font-weight: 620;
-}
-.verdict {
-  font-size: 0.875rem;
-  color: var(--highlight);
-  gap: 7px;
-  font-weight: 670;
-  flex-wrap: nowrap;
-}
-.score {
-  display: block;
-  font-size: clamp(3.5rem, 5.5vw, 4.75rem);
-  line-height: 1.08;
-  letter-spacing: -0.05em;
-  font-weight: 700;
-  margin-block: 16px 6px;
-  color: var(--highlight);
-  justify-self: start;
-  font-family: 'DM Sans Variable', system-ui, sans-serif;
-}
-.score span {
-  font-size: 0.68em;
-  margin-left: 2px;
-}
-.fraction,
-.score-basis,
-.comparison.empty p {
-  color: #e0f0ed;
-  font-size: 0.96rem;
-}
-.score-basis {
-  border-block-start: 1px solid #ffffff38;
-  padding-block-start: 17px;
-  margin-block-start: 20px;
-  line-height: 1.65;
-  font-size: 0.91rem;
-}
-.score-basis strong {
-  color: white;
-}
-.exclusions {
-  display: inline;
-  font: inherit;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: #95c5b8;
-  color: white;
-  min-height: 25px;
-}
-.exclusions:hover,
-.exclusions:focus-visible {
-  text-decoration-thickness: 2px;
-  outline-color: white;
-}
-.empty > svg {
-  width: 36px;
-  height: 36px;
-  margin-block-end: 12px;
-}
-.empty h2 {
-  font-size: 1.45rem;
-  margin-bottom: 6px;
-}
 .legend button {
   gap: 5px;
   color: inherit;
@@ -195,6 +34,9 @@ main:focus {
 
 /* Keep infrequent actions below the result, with readable labels on phones. */
 .report-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   grid-column: 1 / -1;
   border-block-start: 1px solid var(--line);
   padding: 12px 18px;
@@ -206,7 +48,7 @@ main:focus {
 .report-tools .tool {
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 9px;
+  border-radius: 5px;
   color: var(--ink);
 }
 .tool svg {
@@ -248,37 +90,12 @@ main:focus {
 }
 
 @container page (width < 62rem) {
-  .comparison {
-    padding: 24px;
-  }
-  .score-heading {
-    row-gap: 4px;
-  }
   .report-tools {
     gap: 6px;
     padding-inline: 12px;
   }
   .report-tools .tool {
     padding-inline: 9px;
-  }
-}
-@container page (width < 53rem) {
-  .overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .comparison {
-    border-start-end-radius: var(--radius);
-  }
-  .score {
-    font-size: 3.7rem;
-    margin-block: 12px 3px;
-  }
-  .score-basis {
-    padding-block-start: 13px;
-    margin-block-start: 15px;
-  }
-  .sample {
-    font-size: 0.8125rem;
   }
 }
 @container page (width < 47rem) {
@@ -299,64 +116,8 @@ main:focus {
     margin-inline-start: 0;
     text-align: center;
   }
-  .brand-group {
-    display: grid;
-    gap: 2px;
-  }
-  .sample {
-    padding-inline-start: 40px;
-    border: none;
-    font-size: 0.75rem;
-  }
 }
 @container page (width < 35rem) {
-  .mast-content {
-    min-height: 60px;
-    padding-block: 8px;
-  }
-  .brand {
-    font-size: 1.03rem;
-    gap: 8px;
-  }
-  .brand img {
-    width: 27px;
-    height: 27px;
-  }
-  .sample {
-    padding-inline-start: 35px;
-  }
-  .utilities {
-    gap: 0;
-  }
-  .utilities .language {
-    padding-inline: 6px;
-  }
-  #language svg,
-  .proof-link span {
-    display: none;
-  }
-  .proof-link {
-    width: 44px;
-  }
-  .page-title {
-    padding-block: 17px 14px;
-    gap: 8px 4px;
-  }
-  .page-title h1 {
-    font-size: 1.23rem;
-  }
-  .comparison {
-    padding: 18px;
-  }
-  .score-heading h2 {
-    font-size: 0.93rem;
-  }
-  .score {
-    font-size: 3.35rem;
-  }
-  .score-basis {
-    font-size: 0.875rem;
-  }
   .log {
     margin-block-start: 16px;
   }
@@ -365,49 +126,14 @@ main:focus {
   }
 }
 @container page (width < 24rem) {
-  .long-name {
-    display: none;
-  }
   .report-tools .tool {
     font-size: 0.82rem;
     padding: 6px 4px;
     gap: 5px;
   }
-  .brand:lang(ar) {
-    font-size: 0.93rem;
-  }
-  .page-title h1 {
-    font-size: 1.13rem;
-  }
-  #theme,
-  .proof-link {
-    width: 36px;
-  }
-  .score-heading {
-    gap: 3px 8px;
-  }
-  .score-heading h2,
-  .verdict {
-    font-size: 0.84rem;
-  }
-  .score {
-    font-size: 3.15rem;
-  }
-  .fraction {
-    font-size: 0.9rem;
-  }
-  .comparison {
-    padding-inline: 15px;
-  }
 }
 @container page (width < 17rem) {
   .report-tools {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .score {
-    font-size: 2.65rem;
-  }
-  .brand {
-    overflow-wrap: anywhere;
   }
 }

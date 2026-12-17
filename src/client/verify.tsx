@@ -81,7 +81,9 @@ function SingleCheck() {
     <>
       <div className="proof-heading">
         <div>
-          <h1>{t('Verify an export', 'التحقّق من ملف التقرير')}</h1>
+          <h1>
+            {t('Verify', 'التحقّق من')} <em>{t('an export', 'ملف التقرير')}</em>
+          </h1>
           <p className="muted">
             {t(
               'Recalculate each ticket from its timestamps, time limit and cancellation status.',
@@ -352,7 +354,23 @@ function VerifyPage({ toggleLanguage, mode }: { toggleLanguage: () => void; mode
   const { component: Check, code } = checks[mode];
   return (
     <>
-      <Header toggleLanguage={toggleLanguage}>
+      <Header
+        toggleLanguage={toggleLanguage}
+        navigation={
+          <nav className="check-mode" aria-label={t('Verification method', 'طريقة التحقّق')}>
+            {(['export', 'source', 'incident'] as const).map((key) => (
+              <a
+                key={key}
+                id={'check-' + key}
+                href={'#' + key}
+                aria-current={mode === key ? 'page' : undefined}
+              >
+                {labels[key]}
+              </a>
+            ))}
+          </nav>
+        }
+      >
         <a
           className="language proof-link"
           href="./"
@@ -363,18 +381,6 @@ function VerifyPage({ toggleLanguage, mode }: { toggleLanguage: () => void; mode
         </a>
       </Header>
       <main className="wrap proof" tabIndex={-1}>
-        <nav className="check-mode" aria-label={t('Verification method', 'طريقة التحقّق')}>
-          {(['export', 'source', 'incident'] as const).map((key) => (
-            <a
-              key={key}
-              id={'check-' + key}
-              href={'#' + key}
-              aria-current={mode === key ? 'page' : undefined}
-            >
-              {labels[key]}
-            </a>
-          ))}
-        </nav>
         <Check />
       </main>
       <footer className="wrap proof-footer">

@@ -1,0 +1,257 @@
+.page-title,
+.score-heading,
+.verdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-title {
+  justify-content: space-between;
+  color: var(--ink);
+  padding-block: 32px 22px;
+  row-gap: 10px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.eyebrow:lang(en) {
+  font: 440 0.75rem/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.eyebrow::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+.page-title h1 {
+  font-size: clamp(2.4rem, 4.2vw, 3.625rem);
+  line-height: 1.1;
+  margin-top: 7px;
+  font-weight: 530;
+  text-wrap: balance;
+}
+.page-title:lang(en) h1 {
+  letter-spacing: -0.055em;
+}
+.page-title h1:lang(ar) {
+  font-weight: 600;
+  line-height: 1.27;
+}
+.month {
+  align-self: flex-end;
+  margin-bottom: 4px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  isolation: isolate;
+}
+.comparison {
+  --highlight: var(--accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  overflow-wrap: anywhere;
+  padding: 22px var(--pad) 21px;
+  border-start-start-radius: var(--radius);
+  border-inline-end: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--hero), var(--hero-edge));
+}
+.comparison.missed {
+  --highlight: var(--alert);
+  --gauge-start: #af642e;
+}
+.score-heading {
+  gap: 6px 12px;
+  justify-content: space-between;
+}
+.score-heading h2 {
+  font-size: 1rem;
+  font-weight: 550;
+}
+.verdict {
+  font-size: 0.91rem;
+  font-weight: 540;
+  color: var(--highlight);
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.instrument {
+  width: min(100%, 17rem);
+  margin: 2px auto 4px;
+  position: relative;
+  container: dial / inline-size;
+}
+.rate-gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.score {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: block;
+  text-align: center;
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  font-size: 21cqi;
+  font-weight: 560;
+  line-height: 1.05;
+  letter-spacing: -0.065em;
+  color: var(--ink);
+}
+.score span {
+  font-size: 0.68em;
+  margin-left: 2px;
+}
+.fraction,
+.score-basis,
+.comparison.empty p {
+  font-size: 0.96rem;
+  text-align: center;
+}
+.fraction {
+  color: var(--body);
+}
+.score-basis {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  line-height: 1.68;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.score-basis strong {
+  color: var(--ink);
+}
+.exclusions {
+  min-height: 26px;
+  display: inline;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font: inherit;
+  font-weight: 570;
+}
+.exclusions:is(:hover, :focus-visible) {
+  text-decoration-thickness: 2px;
+}
+.comparison.empty {
+  text-align: center;
+  justify-items: center;
+  padding-block: 32px;
+}
+.empty > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.empty h2 {
+  font-size: 1.5rem;
+  margin-bottom: 7px;
+  font-weight: 560;
+}
+.empty p {
+  max-width: 36ch;
+  color: var(--muted);
+}
+.matrix-caption h2,
+.log-head h2 {
+  font-size: clamp(1.25rem, 1.65vw, 1.52rem);
+  color: var(--ink);
+}
+.matrix-caption h2:lang(en),
+.log-head h2:lang(en) {
+  letter-spacing: -0.035em;
+}
+#ticket-log:focus-visible {
+  outline-offset: 4px;
+}
+@container page (width < 62rem) {
+  .comparison {
+    padding: 20px;
+  }
+  .score-heading {
+    row-gap: 3px;
+  }
+}
+@container page (width < 53rem) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comparison {
+    border-start-end-radius: var(--radius);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .instrument {
+    width: min(100%, 15rem);
+  }
+}
+@container page (width < 35rem) {
+  .page-title {
+    padding-block: 18px 16px;
+    gap: 8px;
+  }
+  .page-title h1 {
+    font-size: clamp(1.92rem, 9.1vw, 2.42rem);
+    margin-top: 4px;
+  }
+  .eyebrow:lang(en) {
+    font-size: 0.7rem;
+  }
+  .month {
+    margin-bottom: 0;
+  }
+  .comparison {
+    padding: 16px;
+  }
+  .score-basis {
+    margin-top: 13px;
+    padding-top: 11px;
+    font-size: 0.875rem;
+  }
+  .instrument {
+    width: min(100%, 13.5rem);
+    margin-top: 7px;
+  }
+  .score-heading h2 {
+    font-size: 0.93rem;
+  }
+}
+@container page (width < 24rem) {
+  .score-heading {
+    gap: 3px 8px;
+  }
+  .score-heading h2,
+  .verdict {
+    font-size: 0.84rem;
+  }
+  .fraction {
+    font-size: 0.9rem;
+  }
+  .comparison {
+    padding-inline: 14px;
+  }
+  .page-title h1 {
+    font-size: 1.8rem;
+  }
+}
+@container page (width < 17rem) {
+  .page-title h1 {
+    font-size: 1.27rem;
+  }
+  .page-title {
+    overflow-wrap: anywhere;
+  }
+}

@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   ChevronDown,
   Download,
+  ArrowUpRight,
   FileCheck2,
   LoaderCircle,
   PencilLine,
@@ -14,6 +15,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Header, LocalizedApp } from './Site';
+import './report.css';
+import { Navigation } from './Navigation';
 import type { Quarter, Report, Summary } from '../shared/contract';
 import { isReadOnly, subscribeStorage } from './storage';
 import { browserOnly, loadReport } from './api';
@@ -138,9 +141,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
     <>
       <Header
         toggleLanguage={toggleLanguage}
-        label={
-          readOnly ? t('Read-only demo', 'نسخة للعرض فقط') : t('Sample data', 'بيانات تجريبية')
-        }
+        navigation={<Navigation ticketsAvailable={!!report} />}
       >
         <a
           className="language proof-link"
@@ -150,14 +151,24 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
           aria-label={t('Verify export in a new tab', 'تحقّق من ملف في علامة تبويب جديدة')}
           title={t('Verify export in a new tab', 'تحقّق من ملف في علامة تبويب جديدة')}
         >
-          <FileCheck2 />
           <span>{t('Verify export', 'تحقّق من ملف')}</span>
+          <ArrowUpRight aria-hidden className="direction wide-verify" />
+          <FileCheck2 aria-hidden className="small-verify" />
         </a>
       </Header>
 
       <main className="wrap dashboard" tabIndex={-1}>
         <div className="page-title">
-          <h1>{t('On-time resolution', 'حل التذاكر ضمن المهلة')}</h1>
+          <div>
+            <p className="eyebrow sample">
+              {readOnly
+                ? t('Read-only demo', 'نسخة للعرض فقط')
+                : t('Sample data', 'بيانات تجريبية')}
+            </p>
+            <h1>
+              {t('On-time', 'حل التذاكر')} <em>{t('resolution', 'ضمن المهلة')}</em>
+            </h1>
+          </div>
           {periods.length > 0 && (
             <label className="month">
               <CalendarDays />

@@ -148,7 +148,9 @@ export function SourceCheck() {
     <>
       <div className="proof-heading">
         <div>
-          <h1>{t('Compare source and export', 'طابق التقرير مع السجل الأصلي')}</h1>
+          <h1>
+            {t('Compare source', 'طابق التقرير')} <em>{t('and export', 'مع السجل الأصلي')}</em>
+          </h1>
           <p className="muted">
             {t(
               'A report can add up even when it leaves out a ticket.',

@@ -21,8 +21,10 @@ eachBuild((mode, base) => {
     expect(license.status()).toBe(200);
     const notices = await license.text();
     const bundled = [
-      '@fontsource-variable/dm-sans',
-      '@fontsource-variable/noto-sans-arabic',
+      '@fontsource-variable/geist',
+      '@fontsource-variable/geist-mono',
+      '@fontsource/instrument-serif',
+      '@fontsource/ibm-plex-sans-arabic',
       'lucide-react',
       'react',
       'react-dom',

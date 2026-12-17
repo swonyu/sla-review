@@ -1,7 +1,14 @@
 /* Keep the print palette independent of the selected screen appearance. */
 :root {
   color-scheme: light;
-  --canvas: #f4f7f6;
+  --mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --canvas: #f3f7f6;
+  --mast: #ffffffef;
+  --marker: #855100;
+  --arc-track: #d2e0df;
+  --ticks: #6a8586;
+  --gauge-start: #097080;
+  --edge: #087b78;
   --surface: #fff;
   --body: #223432;
   --ink: #102f2b;
@@ -15,8 +22,8 @@
   --subtle: #f1f5f4;
   --hover: #e3eeea;
   --focus: #195fc0;
-  --hero: #103c37;
-  --hero-edge: #0e332f;
+  --hero: #e9f7f4;
+  --hero-edge: #f9fdfc;
   --on-time: #187c68;
   --late: #cc6427;
   --cancelled: #dce5e2;
@@ -33,32 +40,38 @@
 @media screen {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --canvas: #0c1115;
-    --surface: #161e23;
-    --body: #e3eaeb;
-    --ink: #f2f7f6;
-    --accent: #86e5c0;
-    --primary: #94ebc6;
-    --primary-hover: #b4f6d9;
-    --on-primary: #082e29;
-    --muted: #a5b7bb;
-    --line: #303e45;
-    --stroke: #687f86;
-    --subtle: #1d282e;
-    --hover: #27373c;
-    --focus: #8cc9ff;
-    --hero: #133c36;
-    --hero-edge: #102f2e;
-    --on-time: #51c2a1;
-    --late: #f19d58;
+    --canvas: #020609;
+    --mast: #040c10f7;
+    --marker: #f2ce91;
+    --arc-track: #273539;
+    --ticks: #698288;
+    --gauge-start: #16a2b3;
+    --edge: #70dbc9;
+    --surface: #051115;
+    --body: #e5eeed;
+    --ink: #f0f6f5;
+    --accent: #8ef3d9;
+    --primary: #8ef3d9;
+    --primary-hover: #b4fbea;
+    --on-primary: #010709;
+    --muted: #aec0c4;
+    --line: #233338;
+    --stroke: #70898e;
+    --subtle: #0b1c21;
+    --hover: #112c31;
+    --focus: #82dcff;
+    --hero: #071d20;
+    --hero-edge: #041319;
+    --on-time: #59d8b9;
+    --late: #efb572;
     --cancelled: #687e86;
-    --slash: #111d22;
-    --track: #364349;
+    --slash: #041115;
+    --track: #2b4047;
     --original: #a4b4b7;
-    --alert: #ffb785;
-    --alert-surface: #422e20;
-    --success-surface: #193c34;
+    --alert: #f6c18d;
+    --alert-surface: #2c211b;
+    --success-surface: #082922;
     --danger: #ffa194;
-    --overlay: #030609a8;
+    --overlay: #000607ba;
   }
 }

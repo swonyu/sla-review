@@ -82,7 +82,7 @@ export function TicketLog({
   }
 
   return (
-    <section id="ticket-log" className="log" aria-labelledby="log-title">
+    <section tabIndex={-1} id="ticket-log" className="log" aria-labelledby="log-title">
       <div className="log-head">
         <div>
           <h2 id="log-title">{t('Ticket log', 'سجل التذاكر')}</h2>

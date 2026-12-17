@@ -115,7 +115,9 @@ export function JulyIncident() {
       <div className="case-title">
         <h1>
           {t('Did July meet its ', 'هل تحقق مستهدف ')}
-          <bdi dir="ltr">{target}%</bdi>
+          <em>
+            <bdi dir="ltr">{target}%</bdi>
+          </em>
           {t(' target?', ' في يوليو؟')}
         </h1>
         <p>{t('Sample incident · July 2026', 'بلاغ تجريبي · يوليو 2026')}</p>

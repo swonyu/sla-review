@@ -1,10 +1,11 @@
 :root {
-  font-family: 'DM Sans Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  font-family: 'Geist Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   color: var(--body);
   background: var(--canvas);
   font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
   line-height: 1.5;
-  --radius: 18px;
+  --radius: 7px;
   --pad: clamp(22px, 2.55vw, 36px);
 }
 * {
@@ -30,14 +31,14 @@ body {
   line-height: 1.75;
 }
 .wrap {
-  width: min(1184px, 92%);
+  width: min(1280px, 92%);
   margin-inline: auto;
 }
 h1,
 h2,
 h3,
 strong {
-  font-weight: 680;
+  font-weight: 560;
 }
 h1 {
   font-size: clamp(1.625rem, 2.45vw, 2.125rem);
@@ -77,7 +78,7 @@ button,
   justify-content: center;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
+  font-weight: 560;
   font-size: 0.875rem;
 }
 button {
@@ -105,7 +106,7 @@ svg {
 .language {
   min-height: 44px;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: 5px;
 }
 .primary {
   background: var(--primary);
@@ -152,7 +153,7 @@ svg {
 .month {
   position: relative;
   border: 1px solid var(--stroke);
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--surface);
 }
 .month:hover {
@@ -187,9 +188,7 @@ footer {
 .log {
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow:
-    0 2px 3px #113b3805,
-    0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .matrix-section {
   container: tiles / inline-size;
@@ -373,7 +372,7 @@ i.late {
   pointer-events: none;
 }
 .search input {
-  border-radius: 10px;
+  border-radius: 5px;
   padding: 8px 12px;
   padding-inline-start: 38px;
   border: 1px solid var(--stroke);
@@ -410,7 +409,7 @@ thead th,
 .sort {
   background: var(--subtle);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 560;
   color: var(--muted);
 }
 thead th {
@@ -454,7 +453,7 @@ td time bdi,
 }
 .elapsed {
   gap: 18px;
-  font-weight: 600;
+  font-weight: 560;
 }
 .elapsed > span:first-child {
   min-width: 84px;
@@ -656,7 +655,7 @@ legend {
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 5px;
   border: 1px solid var(--stroke);
   padding: 12px 14px;
 }
@@ -682,7 +681,7 @@ legend {
 textarea {
   width: 100%;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 5px;
   border: 1px solid var(--stroke);
   resize: vertical;
 }
@@ -736,7 +735,7 @@ textarea[aria-invalid='true'] {
   align-items: center;
   flex-wrap: wrap;
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 5px;
   margin-block-end: 18px;
 }
 .notice {
@@ -900,7 +899,7 @@ textarea[aria-invalid='true'] {
 @media (max-width: 550px) {
   :root {
     --pad: 18px;
-    --radius: 14px;
+    --radius: 6px;
   }
   .wrap {
     width: calc(100% - 32px);
@@ -1139,7 +1138,7 @@ footer a {
   margin-top: 12px;
 }
 .month-rate bdi {
-  font-weight: 680;
+  font-weight: 560;
 }
 .month-rate .muted {
   margin-inline-start: 6px;
@@ -1275,5 +1274,128 @@ footer a {
   .matrix button {
     aspect-ratio: auto;
     height: 26px;
+  }
+}
+
+h1 em {
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 300;
+}
+h1 em:lang(en) {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.035em;
+  font-size: 1.1em;
+  margin-inline-start: 0.047em;
+}
+
+/* Keep the decorative strands behind the title and outside print layouts. */
+#root {
+  isolation: isolate;
+}
+@media screen {
+  #root::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    top: 0;
+    inset-inline-end: 0;
+    width: min(80%, 1280px);
+    height: 430px;
+    background: url('./weave.svg') no-repeat right top / 100% auto;
+    opacity: 0.65;
+    mask-image: linear-gradient(to bottom, #0008, black 32%, black 45%, transparent 97%);
+  }
+  [dir='rtl'] #root::before {
+    transform: scaleX(-1);
+  }
+  :root[data-theme='light'] #root::before {
+    opacity: 0.23;
+  }
+}
+@media (width < 55rem) {
+  #root::before {
+    width: 64%;
+    height: 260px;
+    background-size: 660px 273px;
+    opacity: 0.27;
+  }
+}
+@media (width < 32rem) {
+  #root::before {
+    background-position: 57% -15px;
+    mask-image: linear-gradient(to right, transparent, #000 45%);
+    opacity: 0.28;
+  }
+}
+
+/* At large text sizes and on small phones keep labels clear of the artwork. */
+@media screen and (width < 27rem) {
+  #root::before {
+    opacity: 0.2;
+  }
+}
+@media screen {
+  footer.wrap::before {
+    content: '';
+    height: 4px;
+    background: linear-gradient(
+        to right,
+        var(--line),
+        var(--edge) 46%,
+        var(--marker) 54%,
+        var(--line)
+      )
+      center/100% 1px no-repeat;
+    flex: 1 0 100%;
+    margin-bottom: 6px;
+  }
+}
+
+/* Preserve the three shapes when the browser replaces colors and removes
+   gradients. Only the swatches opt out, using the reader's system palette. */
+@media (forced-colors: active) {
+  .matrix button::before,
+  .legend i,
+  .outcome i {
+    forced-color-adjust: none;
+    background: CanvasText;
+    border: 2px solid CanvasText;
+  }
+  .matrix button.late::before,
+  .legend i.late,
+  .outcome i.late {
+    background: radial-gradient(circle, CanvasText 0 25%, Canvas 28%);
+  }
+  .matrix button.cancelled::before,
+  .legend i.cancelled,
+  .outcome i.cancelled {
+    background: linear-gradient(135deg, Canvas 43%, CanvasText 43% 57%, Canvas 57%);
+  }
+  .matrix button[data-dimmed='true']:not(:hover, :focus-visible) {
+    opacity: 0.4;
+  }
+  .matrix button:focus-visible::before {
+    box-shadow: 0 0 0 2px Canvas;
+  }
+  .rate-gauge {
+    forced-color-adjust: none;
+    --gauge-start: CanvasText;
+    --highlight: CanvasText;
+    --hero-edge: Canvas;
+    --marker: CanvasText;
+    --arc-track: GrayText;
+    --ticks: CanvasText;
+  }
+  #root::before {
+    display: none;
+  }
+  .language.proof-link,
+  .primary {
+    border: 1px solid ButtonText;
+    clip-path: none;
   }
 }
