@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, CircleCheck, CircleMinus, CircleX, MousePointer2 } from 'lucide-react';
 import type { Outcome, Report, Summary, Ticket } from '../shared/contract';
-import { useCopy } from './locale';
+import { latinDigits, useCopy } from './locale';
 import { TicketLog } from './TicketLog';
 import { TicketPanel } from './TicketPanel';
 
@@ -14,11 +14,7 @@ export function Investigation({ report }: { report: Report }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<{ rows: Ticket[]; index: number }>();
-  // Both Arabic digit blocks start on a multiple of 16.
-  const query = search
-    .trim()
-    .toUpperCase()
-    .replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15));
+  const query = latinDigits(search.trim().toUpperCase());
   const rows = tickets.filter(
     (row) => (filter === 'all' || row.outcome === filter) && row.id.includes(query),
   );

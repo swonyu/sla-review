@@ -10,6 +10,7 @@ import {
   FileCheck2,
   LoaderCircle,
   PencilLine,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Header, LocalizedApp } from './Site';
 import type { Report, Summary } from '../shared/contract';
@@ -17,6 +18,8 @@ import { isReadOnly, subscribeStorage } from './storage';
 import { browserOnly, loadReport } from './api';
 import { downloadEvidence } from './evidence';
 import { useCopy } from './locale';
+import { PolicyPanel } from './PolicyPanel';
+import { readPolicyLink } from './policyLink';
 import { ComparePanel } from './ComparePanel';
 import { Investigation } from './Investigation';
 import { ReviewPanel, type Draft } from './ReviewPanel';
@@ -24,7 +27,10 @@ import { ReviewPanel, type Draft } from './ReviewPanel';
 function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const { t, month, decision } = useCopy();
   const readOnly = useSyncExternalStore(subscribeStorage, isReadOnly);
-  const [period, setPeriod] = useState('2026-06');
+  const [replay, setReplay] = useState(() => readPolicyLink(window.location.hash));
+  const [period, setPeriod] = useState(replay?.period ?? '2026-06');
+  const [testing, setTesting] = useState(!!replay);
+
   const [periods, setPeriods] = useState<Summary[]>([]);
   const [loaded, setReport] = useState<Report>();
   // The selector updates one render before the loading effect runs.
@@ -36,6 +42,25 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const [comparing, setComparing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({});
+
+  useEffect(() => {
+    // A rule link can also be pasted into this tab. Let an open review (or
+    // another dialog) finish first so a pending save or draft stays intact.
+    const lifetime = new AbortController();
+    function followLink() {
+      const open = document.querySelector<HTMLDialogElement>('dialog[open]');
+      if (open && !open.querySelector('.policy')) {
+        open.addEventListener('close', followLink, { once: true, signal: lifetime.signal });
+        return;
+      }
+      const next = readPolicyLink(location.hash);
+      setReplay(next);
+      setTesting(!!next);
+      if (next) setPeriod(next.period);
+    }
+    window.addEventListener('hashchange', followLink, { signal: lifetime.signal });
+    return () => lifetime.abort();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -54,6 +79,20 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
       active = false;
     };
   }, [period, retry]);
+
+  function dismissPolicy() {
+    setTesting(false);
+    if (replay || readPolicyLink(location.hash)) {
+      setReplay(null);
+      // The link identifies the simulation, never a saved change.
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }
+
+  function choosePeriod(next: string) {
+    dismissPolicy();
+    setPeriod(next);
+  }
 
   const latest = report?.reviews[0];
   const draft = drafts[period];
@@ -103,7 +142,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
                   id="period"
                   value={period}
                   aria-label={t('Reporting period', 'شهر التقرير')}
-                  onChange={(event) => setPeriod(event.target.value)}
+                  onChange={(event) => choosePeriod(event.target.value)}
                 >
                   {periods.map((item) => (
                     <option key={item.period} value={item.period}>
@@ -122,6 +161,16 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
                   {decision(latest.decision)} · {latest.revision}
                 </span>
               )}
+              <button
+                type="button"
+                className="secondary"
+                id="test-policy"
+                aria-haspopup="dialog"
+                onClick={() => setTesting(true)}
+              >
+                <SlidersHorizontal />
+                {t('Test a rule', 'جرّب قاعدة')}
+              </button>
               <ExportButton key={period} report={report} />
               {!readOnly && report.summary.eligible > 0 && (
                 <button
@@ -168,9 +217,17 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
             current={period}
             close={() => setComparing(false)}
             choose={(value) => {
-              setPeriod(value);
+              choosePeriod(value);
               setComparing(false);
             }}
+          />
+        )}
+        {report && testing && !comparing && !reviewing && (
+          <PolicyPanel
+            key={replay?.key ?? period}
+            report={report}
+            initial={replay?.policy}
+            close={dismissPolicy}
           />
         )}
         {report && reviewing && (

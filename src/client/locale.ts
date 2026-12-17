@@ -4,6 +4,11 @@ import type { Decision, Outcome } from '../shared/contract';
 export type Language = 'en' | 'ar';
 export const LanguageContext = createContext<Language>('en');
 
+export function latinDigits(text: string) {
+  // Both Arabic digit blocks start on a multiple of 16.
+  return text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15));
+}
+
 export function initialLanguage(): Language {
   try {
     const saved = localStorage.getItem('sla-language');

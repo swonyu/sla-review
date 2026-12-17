@@ -20,6 +20,16 @@ The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 ti
 
 [Compare the three months](months.png) · [Inspect one ticket](ticket.png)
 
+## Testing a proposed rule
+
+The [simulator](../src/shared/policy.ts) reads the full report already in memory. Filtering the log never changes its inputs. Set a whole target from 1 to 100 percent, a common limit from 1 to 1,440 minutes or the original ticket limits, and the treatment of cancellations. A counted cancellation is a miss and never becomes a late ticket that could be rescued by a longer deadline.
+
+For a target `t` and eligible count `n`, the required number of on-time closures is `ceil(t × n / 100)`. Compare counts before rounding. With no eligible tickets the result has no target decision. With a shortfall, sort late tickets by the elapsed milliseconds beyond their deadlines, breaking ties by ticket ID. Show only enough misses to close the gap, or every actionable miss if there are too few.
+
+The smallest feasible uniform limit is the required ranked duration among non-cancelled tickets, rounded up to a whole minute with a minimum of one. In [May](https://swonyu.github.io/sla-review/#policy/2026-05), the 33rd closure took 71 minutes. At 70 minutes only 32 qualify. If too many tickets are cancelled or the duration exceeds the supported 24 hours, the tool cannot suggest a valid limit. A simulated pass is a change in measurement. It provides no evidence of faster resolution.
+
+[Rule links](../src/client/policyLink.ts) are URL fragments restricted to the three sample months and bounded settings. The copy action discards the query string and includes no notes, ticket IDs or timestamps. Anyone opening a link recomputes from the example data in their copy of the app. The link does not freeze a historical dataset. [Browser tests](../tests/browser/policy.spec.ts) check unchanged export bytes, draft preservation and clipboard failure.
+
 ## Local request path
 
 1. The [React client](../src/client/api.ts) requests the period list, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.

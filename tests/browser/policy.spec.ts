@@ -1,0 +1,192 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { accessible, eachBuild } from './builds.js';
+
+async function exportMay(page: Page) {
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#export').click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('sla-review-2026-05.json');
+  return readFile(await file.path(), 'utf8');
+}
+
+async function stubClipboard(page: Page, permission: 'allow' | 'deny') {
+  await page.addInitScript((permission) => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(text: string) {
+          if (permission === 'deny') throw new DOMException('Denied', 'NotAllowedError');
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+  }, permission);
+}
+
+async function followLink(page: Page, hash: string) {
+  await page.evaluate(
+    (hash) =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('hashchange', () => resolve(), { once: true });
+        location.hash = hash;
+      }),
+    hash,
+  );
+}
+
+eachBuild((mode, base) => {
+  test('trying the 71-minute limit changes three May outcomes and preserves the export', async ({
+    page,
+  }) => {
+    await page.goto(base());
+    await page.locator('#period').selectOption('2026-05');
+    await expect(page.locator('.comparison')).toContainText('83.3%');
+    const before = await exportMay(page);
+    expect(JSON.parse(before).summary).toMatchObject({
+      onTime: 30,
+      eligible: 36,
+      meetsTarget: false,
+    });
+    await page.locator('#test-policy').click();
+    const nearest = page.locator('#policy-nearest summary');
+    const tickets = ['T-2605-031', 'T-2605-024', 'T-2605-017'];
+    await expect(nearest.locator('bdi')).toHaveText(tickets);
+    await expect(nearest.locator('span')).toHaveText([
+      '1 min earlier',
+      '6 min earlier',
+      '11 min earlier',
+    ]);
+    await accessible(page);
+    await page.getByRole('button', { name: 'Try 71 min' }).press('Enter');
+    const score = page.locator('.rule-score');
+    await expect(score).toBeFocused();
+    await expect(score.locator('dd strong')).toHaveText(['83.3%', '91.7%']);
+    await expect(score).toContainText('33 / 36');
+    await expect(score).toContainText('Met the target of 90%');
+    await expect(nearest).toHaveCount(0);
+    await expect(page.locator('#policy-changes summary bdi')).toHaveText(tickets.toReversed());
+    await page.keyboard.press('Escape');
+    expect(await exportMay(page)).toBe(before);
+  });
+
+  test('Arabic and Persian digits, invalid settings and manual copy on a small screen', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await stubClipboard(page, 'deny');
+    await page.goto(base() + '/?source=sample');
+    await page.locator('#language').click();
+    await page.locator('#test-policy').click();
+    const target = page.locator('#policy-target');
+    const limit = page.locator('#policy-limit');
+    const copy = page.locator('#policy-link');
+    await target.fill('٩٥٫٥');
+    await limit.fill('۱۴۴۱');
+    await expect(target).toHaveAccessibleDescription('عدد صحيح من 1 إلى 100.');
+    await expect(limit).toHaveAccessibleDescription('عدد صحيح من 1 إلى 1440.');
+    await expect(copy).toHaveCount(0);
+    await expect(page.locator('#policy-result')).toHaveCount(0);
+    await target.fill('٩٥');
+    await limit.fill('۷۱');
+    await expect(page.locator('.rule-score')).toContainText('88 / 92');
+    await page.locator('#policy-cancelled').check();
+    await expect(page.locator('.rule-score')).toContainText('88 / 100');
+    await expect(page.locator('.rule-bound')).toContainText('فسيبقى النقص 3');
+    await expect(page.locator('#policy-try')).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 280 });
+    await copy.click();
+    const manual = page.locator('dialog input[readonly]');
+    const url = base() + '/#policy/2026-06/95/71/count';
+    await expect(manual).toHaveValue(url);
+    await expect(manual).toBeFocused();
+    await expect(manual).toBeInViewport({ ratio: 1 });
+    await expect(manual).toHaveJSProperty('selectionStart', 0);
+    await expect(manual).toHaveJSProperty('selectionEnd', url.length);
+    await accessible(page);
+    await page.locator('#policy-reset').click();
+    await expect(target).toBeFocused();
+    await expect(target).toHaveValue('90');
+    await expect(limit).toHaveValue('60');
+    await expect(page.locator('#policy-cancelled')).not.toBeChecked();
+    await expect(manual).toHaveCount(0);
+    await page.goto(url);
+    await expect(page.locator('.rule-score')).toContainText('88 / 100');
+    await expect(target).toHaveValue('95');
+    await expect(limit).toHaveValue('71');
+    await expect(page.locator('#policy-cancelled')).toBeChecked();
+  });
+
+  test('a rule link waits for an open draft and excludes its text and the query string', async ({
+    page,
+  }) => {
+    await stubClipboard(page, 'allow');
+    await page.goto(base() + '/?source=sample');
+    await page.locator('#review').click();
+    await page.locator('[value="flagged"]').check();
+    await page.locator('#note').fill('Sample draft');
+    await followLink(page, '#policy/2026-04');
+    await expect(page.locator('#note')).toHaveValue('Sample draft');
+    await expect(page.locator('#period')).toHaveValue('2026-06');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.rule-score')).toContainText('No eligible tickets');
+    await page.locator('#policy-cancelled').check();
+    await expect(page.locator('.rule-score')).toContainText('0 / 8');
+    await expect(page.locator('#policy-nearest')).toHaveCount(0);
+    await expect(page.locator('#policy-try')).toHaveCount(0);
+    await expect(page.locator('#policy-changes summary strong')).toHaveText(
+      Array(8).fill('Counted miss'),
+    );
+    await expect(page.locator('body')).not.toHaveAttribute('data-copied');
+    await page.locator('#policy-link').click();
+    await expect(page.locator('#policy-link')).toContainText('Link copied');
+    await expect(page.locator('body')).toHaveAttribute(
+      'data-copied',
+      base() + '/#policy/2026-04/90/original/count',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(base() + '/?source=sample');
+    await page.locator('#period').selectOption('2026-06');
+    await page.locator('#review').click();
+    await expect(page.locator('#note')).toHaveValue('Sample draft');
+    await expect(page.locator('[value="flagged"]')).toBeChecked();
+  });
+
+  test('choosing April in comparison overrides a queued link to May', async ({ page }) => {
+    await page.goto(base());
+    await page.locator('#compare').click();
+    await followLink(page, '#policy/2026-05');
+    await expect(page.locator('#period')).toHaveValue('2026-06');
+    await page.locator('[data-period="2026-04"]').click();
+    await expect(page.locator('[data-ticket]')).toHaveCount(8);
+    await expect(page.locator('#period')).toHaveValue('2026-04');
+    await expect(page).toHaveURL(base() + '/');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  });
+
+  if (mode === 'client') {
+    test('a linked report arriving during comparison waits for its own dialog', async ({
+      page,
+    }) => {
+      await page.goto(base());
+      await expect(page.locator('#test-policy')).toBeVisible();
+      await page.route(
+        '**/graphql',
+        async (route) => {
+          await page.locator('.monthly').waitFor();
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      await followLink(page, '#policy/2026-05/90/71/exclude');
+      await expect(page.locator('#period')).toHaveValue('2026-05');
+      await page.locator('#compare').click();
+      await expect(page.locator('[data-ticket]')).toHaveCount(40);
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await expect(page.locator('#panel-title')).toHaveText('Compare months');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#policy-limit')).toHaveValue('71');
+      await expect(page.locator('.rule-score')).toContainText('33 / 36');
+    });
+  }
+});

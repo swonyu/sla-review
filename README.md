@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L23-L51) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L23-L51) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -14,6 +14,14 @@
 4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Notes stay out of the export.
 
 The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets and a snapshot of the SQL results. Each browser keeps its own last 20 reviews per month. Use sample notes only. The [local app](#run-the-full-app) runs the Node.js service with persistent PostgreSQL storage.
+
+## How far did May miss?
+
+[Open May’s tickets](https://swonyu.github.io/sla-review/#policy/2026-05). The team closed 30 of 36 eligible tickets within an hour. It needed 33 to reach 90%. The three closest misses ran **1, 6 and 11 minutes** over the deadline. Open any of them to see its source timestamps.
+
+Choose **Try 71 min**. The same tickets now score 33 of 36, or **91.7%**. The service didn’t get faster. The rule changed. Set 70 minutes to see why one minute matters.
+
+**Copy rule link** shares the sample month, target, time limit and treatment of cancellations. A simulation never changes tickets, reviews or the [export](#check-the-calculation).
 
 ## Check the calculation
 
@@ -57,6 +65,7 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | Question | Code | Check |
 | --- | --- | --- |
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
+| How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
 | What if two reviewers save at once? | [Revision check](src/server/database.ts#L139-L155) | [Competing requests](tests/server/app.test.ts) |
 | What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |

@@ -245,16 +245,18 @@ svg {
   font-weight: 650;
 }
 .export {
-  position: relative;
+  display: contents;
+}
+.export [role='status']:empty {
+  position: absolute;
 }
 .export [role='status']:not(:empty) {
-  position: absolute;
-  z-index: 2;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
+  order: 1;
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  text-align: center;
+  overflow-wrap: anywhere;
   padding: 8px 14px;
-  width: max-content;
-  max-width: min(220px, 75vw);
   border-radius: 9px;
   background: #182d2d;
   color: white;
@@ -1274,9 +1276,6 @@ textarea[aria-invalid='true'] {
   .compact-date bdi {
     margin-inline-start: 0;
   }
-  .export [role='status']:not(:empty) {
-    inset-inline: 0 auto;
-  }
 }
 @media (max-width: 410px) {
   .brand-group {
@@ -1570,7 +1569,26 @@ footer a {
     padding-inline: 6px;
   }
 }
+@container page (width < 30rem) {
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    overflow-wrap: anywhere;
+  }
+  .actions .last,
+  .actions .primary {
+    grid-column: 1 / -1;
+  }
+  .actions .secondary {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+}
 @container page (width < 18rem) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .brand-group,
   .utilities,
   .filters,
