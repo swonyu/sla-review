@@ -1,0 +1,165 @@
+# Local HTTP API
+
+[Run locally](development.md) · [GraphQL schema](../src/server/api.ts) · [HTTP tests](../tests/server/app.test.ts) · [Evidence files](evidence.md)
+
+Use this walkthrough to read June, assign a review, reproduce a stale write and close the assignment. The Node service runs SQL against fictional records. [GitHub Pages](https://swonyu.github.io/sla-review/) serves a static copy and has no API.
+
+## Start a disposable session
+
+Use Node.js 22.24.0 or 26.15.1 and npm. Run these commands in a POSIX shell from the repository root. This session starts at revision zero and loses its reviews on exit. Running plain `npm start` instead uses the persistent store in `.data/`.
+
+```sh
+npm ci
+SLA_DATA_DIR=memory:// npm start
+```
+
+Keep the server running. In a second terminal, set `base` to the printed address. All the examples below use this variable and curl.
+
+```sh
+base=http://127.0.0.1:4173
+curl -i "$base/api/health"
+```
+
+Expect HTTP 200 with `{"ok":true}`. Health confirms the HTTP handler responded. Use the June query below to check the data.
+
+## Routes
+
+| Method | Path | Successful response |
+| --- | --- | --- |
+| GET | `/` or `/index.html` | Monthly report HTML. The client then requests data over GraphQL. |
+| GET | `/verify.html` | File checker HTML. [Single export](https://swonyu.github.io/sla-review/verify.html#export), [comparison](https://swonyu.github.io/sla-review/verify.html#source) and [incident](https://swonyu.github.io/sla-review/verify.html#incident) are browser views. |
+| GET | `/assets/<name>` | One built file, including `/assets/notices.txt`. Use the names in the built HTML for hashed assets. |
+| GET | `/api/health` | 200 with `{"ok":true}`. |
+| POST | `/graphql` | 200 with the requested fields under `data`. |
+| POST | `/api/reviews` | 201 with the newly stored review. |
+
+The [router](../src/server/app.ts) ignores the query string. URL fragments such as `#quarter/2026-Q2` stay in the browser. Static names under `assets/` must be flat and use a supported extension. The router also permits `/favicon.svg` if that file exists. The current build references a hashed SVG under `assets/`. The browser creates exports and prints briefs locally. There is no ticket upload, download or delete endpoint.
+
+## Read June
+
+```sh
+curl -sS "$base/graphql" -H 'Content-Type: application/json' \
+  -d '{"query":"query Month($p: String!) { report(period: $p) { summary { period total onTime late cancelled eligible reportedPct adjustedPct meetsTarget revision } reviews { revision decision note followUp { team task dueOn } } } }","variables":{"p":"2026-06"}}'
+```
+
+A new session returns this result.
+
+```json
+{
+  "data": {
+    "report": {
+      "summary": {
+        "period": "2026-06",
+        "total": 100,
+        "onTime": 85,
+        "late": 7,
+        "cancelled": 8,
+        "eligible": 92,
+        "reportedPct": 85,
+        "adjustedPct": 92.4,
+        "meetsTarget": true,
+        "revision": 0
+      },
+      "reviews": []
+    }
+  }
+}
+```
+
+The [report query used by the UI](../src/client/api.ts) selects all three roots together. This shorter query checks quarter membership and the two ways of reaching the target.
+
+```sh
+curl -sS "$base/graphql" -H 'Content-Type: application/json' \
+  -d '{"query":"{ periods { period eligible meetsTarget } quarters { quarter periods onTime eligible adjustedPct targetPct meetsTarget recoveredNeeded additionalNeeded } }"}'
+```
+
+| Selection | What to expect |
+| --- | --- |
+| `periods` | Monthly summaries, newest first. April exists with zero eligible tickets. Its two percentages and target verdict are `null`. |
+| `quarters` | Newest quarter first, month IDs within each quarter oldest first. Q2 has 115 of 128 on time. At 89.8%, it needs one late closure resolved on time or two additional on-time closures. See [quarter rules](engineering.md#comparing-a-quarter) for nullable results. |
+| `report(period: String!)` | A summary, tickets and recent reviews. A string such as `"2026-13"` or an absent month such as `"2026-07"` returns HTTP 200 with `data.report` equal to `null`. July belongs to the separate [file exercise](evidence.md). |
+| `report.tickets` | Full month ordered by closing time, then ID. Times are UTC strings with milliseconds. `elapsedMinutes` may be fractional. Outcomes are `on_time`, `late` and `cancelled`. |
+| `report.reviews` | Newest 20 revisions, descending. Read the current revision from `summary.revision`, even when the list is shorter than that number. A selected `followUp` field is `null` for a review without an assignment. |
+
+### Query validation
+
+Send a JSON object with a string `query` and optional object `variables`. Only those keys are accepted. One named or anonymous read operation may select multiple fields. The service validates the request before returning any rows.
+
+```sh
+curl -i "$base/graphql" -H 'Content-Type: application/json' \
+  -d '{"query":"{ june: periods { period } }"}'
+```
+
+This alias produces HTTP 400 with `{"errors":[{"message":"Aliases and introspection are disabled."}]}`. The service returns just the first error.
+
+| Rejected request | HTTP 400 message |
+| --- | --- |
+| Extra top-level keys such as `operationName`, missing query, batch array, or `variables` set to `null` or an array | `Expected a query and optional variables.` |
+| Syntax error or more than 300 GraphQL tokens | `Invalid GraphQL syntax or too many tokens.` |
+| No operation, multiple operations, a mutation or subscription | `Send a single read query.` |
+| Aliases or fields beginning with `__`, including `__typename` | `Aliases and introspection are disabled.` |
+| Unknown field, missing argument or invalid selection | First GraphQL schema validation message. See the [schema](../src/server/api.ts#L6-L70). |
+| Missing or incorrectly typed required variable, such as numeric `202606` for `$p: String!` | `Invalid query variables.` |
+
+## Save and complete a review
+
+Start with the June response above. Only use revision 0 if that is what you just read. This request assigns a task to Reporting.
+
+```sh
+curl -i "$base/api/reviews" -H 'Content-Type: application/json' \
+  -d '{"period":"2026-06","expectedRevision":0,"decision":"flagged","note":"Confirm that all eight cancellations are excluded.","followUp":{"team":"reporting","task":"exclusions","dueOn":"2026-07-10"}}'
+```
+
+1. Expect **201**. The JSON body gives `revision` 1, `decision`, the trimmed `note`, a server-generated UTC `createdAt` timestamp and the assignment in `followUp`. An ordinary review without an assignment omits `followUp` from this REST response.
+2. Repeat the same command. Expect **409** with `{"error":"Review version mismatch. Reload before saving."}`. No second review appears.
+3. [Read June again](#read-june). Check the latest note, decision and assignment. If the latest revision is still 1 and the assignment is unchanged, record its outcome.
+
+```sh
+curl -i "$base/api/reviews" -H 'Content-Type: application/json' \
+  -d '{"period":"2026-06","expectedRevision":1,"decision":"acknowledged","followUp":"complete","note":"All eight cancellations match the source."}'
+```
+
+Expect **201** with revision 2. Completion copies the latest assignment details into the response and history. A new read shows revisions 2 then 1 and the same June rates. Replaying the original assignment against revision 0 still returns 409. Stop the disposable server with Ctrl+C when done.
+
+### Submission fields
+
+Send exactly four required fields and optionally `followUp`. The [parser](../src/server/submission.ts) checks shape before the [transaction](../src/server/database.ts#L217-L255) checks the month, revision and open assignment.
+
+| Field | Accepted input |
+| --- | --- |
+| `period` | String `YYYY-MM`, month 01 to 12. A well-formed missing period, including year 0000, gives 404. |
+| `expectedRevision` | JSON integer from 0 through 2147483647. Use the revision of **this month**. |
+| `decision` | `acknowledged` or `flagged`. |
+| `note` | String of 3 to 500 Unicode code points after trimming. Unpaired surrogates and control characters are rejected, except tabs, line feeds and carriage returns. |
+| `followUp` | Omit when recording a plain decision. A flagged decision can carry a full assignment object. An acknowledged decision can carry the string `"complete"`. Explicit `null` is invalid. |
+
+An assignment contains only `team` (`reporting`, `operations`, `quality`), `task` (`exclusions`, `deadlines`, `timestamps`) and `dueOn` (a valid Gregorian `YYYY-MM-DD` in years 0001 through 9999). The date has no time component. No message is sent.
+
+### Review errors
+
+Errors use `{"error":"…"}`. The following examples assume the three sample months and a valid request apart from the condition shown.
+
+| Status | Example | What to do |
+| --- | --- | --- |
+| 400 | `"period":"2026-13"`, a two-character note, an extra field or a flagged completion | Correct the submission fields. |
+| 404 | `"period":"2026-07"` | Choose an existing month from `periods`. |
+| 409 | A second save at revision 0 after revision 1 was committed | Read the latest history, reconcile the draft and choose again. A stale revision takes precedence over eligibility and assignment state for an existing month. |
+| 422 | April at revision 0 | No tickets qualify. A different decision cannot make the month reviewable. |
+| 422 | Plain decision while an assignment is open | Send a complete replacement assignment with `flagged` or record completion with `acknowledged`. |
+| 422 | `"followUp":"complete"` without an open assignment | Check the latest review. Only a flagged review with an assignment opens work. |
+
+## HTTP errors
+
+These checks also cover malformed requests sent to GraphQL. Errors at the HTTP layer use `{"error":"…"}`, distinct from the GraphQL `errors` array.
+
+| Status | Trigger or recovery |
+| --- | --- |
+| 403 | Use IPv4 loopback with a single matching `Host` header, including the actual port unless it is 80. An `Origin`, if sent, must match the HTTP origin. A POST carrying `Sec-Fetch-Site` also needs `Origin`. The curl commands can omit both. |
+| 405 | Wrong method. Check the `Allow` header. For example, `curl -i "$base/graphql"` returns `Allow: POST`. |
+| 404 | Unknown GET path or missing asset. Check the path and the build output. |
+| 415 | Send both POST routes as `Content-Type: application/json`. |
+| 413 | Total request body exceeds 16 KiB (16,384 bytes). |
+| 400 | Body is invalid UTF-8 or invalid JSON. |
+| 500 | Unexpected handler failure. Check service health and read the latest review before retrying a write whose result is uncertain. |
+
+The service has no accounts, authentication or rate limiter. Another local program can call it. Keep the data fictional. [Storage and recovery](development.md#where-state-lives) · [Assignment rollback tests](../tests/server/followUp.test.ts)

@@ -1,12 +1,14 @@
 # How a ticket reaches the report
 
-[Interactive demo](https://swonyu.github.io/sla-review/) · [Project overview](../README.md) · [Arabic guide](../README.ar.md)
+[Interactive demo](https://swonyu.github.io/sla-review/) · [English](../README.md) · [العربية](../README.ar.md) · [Setup and tests](development.md) · [API](api.md) · [File formats](evidence.md#file-formats)
 
-The input is a set of closed service tickets. Two questions drive the implementation. Which tickets belong in the rate? Can a second reviewer reproduce the decision without trusting the dashboard?
+Search for `T-2606-001` in the [June report](https://swonyu.github.io/sla-review/). The first ticket closed at `2026-05-31T21:00:00.000Z`. It took exactly an hour. Why does it count as an on-time resolution in June?
 
 ## The rule
 
-A ticket belongs to its closing month in `Asia/Riyadh`. An opening on 31 May with a closure at midnight on 1 June counts in June. Cancellations take precedence over elapsed time. For all other tickets, resolution exactly at the limit is on time. A millisecond after it is late.
+That UTC instant was midnight on June 1 in `Asia/Riyadh`. The closing month decides which report gets the ticket. Cancellations are excluded regardless of duration. For every other ticket, closing exactly at the limit counts as on time. A millisecond later is late.
+
+For June, divide 85 by all 100 closures to reproduce the original report. Exclude the eight cancellations and divide the same 85 by 92 to apply the agreement. Seven late tickets still count in the denominator.
 
 | Month | On time | Late | Cancelled | All closed | Eligible | Reported | Per agreement | Outcome |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -16,7 +18,7 @@ A ticket belongs to its closing month in `Asia/Riyadh`. An opening on 31 May wit
 
 The [SQL views](../src/server/database.ts#L34-L64) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
 
-The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 tickets. That displays as 90.0% at one decimal place. The underlying result is below 90%, so the target was missed.
+The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 tickets. That displays as 90.0%. The comparison is `18,800 < 18,810`, so the target was missed.
 
 [Compare the three months](months.png) · [Inspect one ticket](ticket.png)
 
@@ -34,9 +36,26 @@ The [simulator](../src/shared/policy.ts) reads the full report already in memory
 
 For a target `t` and eligible count `n`, the required number of on-time closures is `ceil(t × n / 100)`. Compare counts before rounding. With no eligible tickets the result has no target decision. With a shortfall, sort late tickets by the elapsed milliseconds beyond their deadlines, breaking ties by ticket ID. Show only enough misses to close the gap, or every actionable miss if there are too few.
 
-The smallest feasible uniform limit is the required ranked duration among non-cancelled tickets, rounded up to a whole minute with a minimum of one. In [May](https://swonyu.github.io/sla-review/#policy/2026-05), the 33rd closure took 71 minutes. At 70 minutes only 32 qualify. If too many tickets are cancelled or the duration exceeds the supported 24 hours, the tool cannot suggest a valid limit. A simulated pass is a change in measurement. It provides no evidence of faster resolution.
+To find the shortest common limit, sort non-cancelled tickets by duration. Take the duration of the last ticket needed to meet the target and round up to a whole minute, with a minimum of one. In [May](https://swonyu.github.io/sla-review/#policy/2026-05), the 33rd fastest closure took 71 minutes. At 70 minutes only 32 qualify. If too many tickets are cancelled or the duration exceeds the supported 24 hours, the tool cannot suggest a valid limit. A simulated pass is a change in measurement. It provides no evidence of faster resolution.
 
-[Rule links](../src/client/policyLink.ts) are URL fragments restricted to the three sample months and bounded settings. The copy action discards the query string and includes no notes, ticket IDs or timestamps. Anyone opening a link recomputes from the example data in their copy of the app. The link does not freeze a historical dataset. [Browser tests](../tests/browser/policy.spec.ts) check unchanged export bytes, draft preservation and clipboard failure.
+[Rule links](../src/client/policyLink.ts) are URL fragments restricted to the three sample months and bounded settings. The copy action discards the query string and includes no notes, ticket IDs or timestamps. For example, [`#policy/2026-05/90/71/exclude`](https://swonyu.github.io/sla-review/#policy/2026-05/90/71/exclude) selects May, a 90% target, 71 minutes and excluded cancellations. Opening the link recalculates with the sample in that copy of the app. [Browser tests](../tests/browser/policy.spec.ts) check unchanged export bytes, draft preservation and clipboard failure.
+
+## Code and tests
+
+The [report](../src/client/main.tsx) and [file checker](../src/client/verify.tsx) share the [language and theme controls](../src/client/Site.tsx). The report uses [shared types](../src/shared/contract.ts) across both storage adapters. The checker reads files independently of either store.
+
+| Question | Code | Check |
+| --- | --- | --- |
+| Why did a displayed 90.0% miss? | [PostgreSQL aggregation](../src/server/database.ts) | [Rounding boundary](../tests/server/threshold.test.ts) |
+| How do 70 and 71 minutes differ? | [Policy calculation](../src/shared/policy.ts) | [Thresholds](../tests/server/policy.test.ts) · [Replay and export](../tests/browser/policy.spec.ts) |
+| Could two different files produce the same rate? | [Match by ticket ID](../scripts/compare.mjs) | [Swapped IDs](../tests/evidence/compare.test.mjs) · [Browser comparison](../tests/browser/source.spec.ts) |
+| What if two reviewers save at once? | [Revision check](../src/server/database.ts#L208-L246) | [Competing requests](../tests/server/app.test.ts#L109-L130) |
+| What if saving the assignment fails? | [Review and assignment transaction](../src/server/database.ts#L223-L255) | [Rollback and retry](../tests/server/followUp.test.ts#L19-L39) |
+| What if a second server opens the same data? | [Directory lock](../src/server/app.ts#L89-L124) | [Process and alias test](../tests/server/ownership.test.ts) |
+| Can I reproduce the result independently? | [Verifier](../scripts/audit.mjs) | [Altered exports](../tests/evidence/audit.test.mjs) · [Offline check](../tests/browser/verify.spec.ts) |
+| What if browser storage fails? | [Static demo storage](../src/demo/browser.ts) | [Browser journeys](../tests/browser/review.spec.ts) |
+| What changes in Arabic? | [Locale and digits](../src/client/locale.ts) | [Ticket counts](../tests/server/arabicTickets.test.ts) · [Navigation](../tests/browser/navigation.spec.ts) |
+| Can the summary and history disagree during a read? | [Native PostgreSQL adapter](../integrations/postgresql/src/store.ts) | [Isolation test](../integrations/postgresql/README.md) |
 
 ## Local request path
 
@@ -45,13 +64,15 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 3. [Review submission](../src/server/database.ts#L208-L255) checks the expected revision and looks for an eligible ticket. The insert rechecks both conditions. A unique key on `(period, revision)` allows only one of two [competing saves](../tests/server/app.test.ts#L109-L130) to succeed. The other gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
-A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
+A review records a decision. It never changes a ticket or a historical percentage. [Recover a draft](development.md#recover-a-draft-after-a-conflict) to see how the UI handles a stale revision.
 
 ### One aggregate read per report
 
 The [reader](../src/server/database.ts#L156-L206) shares one aggregate query across the period list, quarters and report summary. For an existing month, GraphQL [loads tickets and reviews only when requested](../tests/server/report-fields.test.ts). A summary alone takes one SQL query, a summary with reviews takes two, and the full report with tickets and reviews takes three.
 
 The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
+
+One transaction can still see two revisions when the database has separate writers. In the [native PostgreSQL exercise](../integrations/postgresql/README.md), another connection commits between the summary and the history reads. Under `READ COMMITTED`, the report shows summary revision 0 and review 1. Under `REPEATABLE READ`, both fields stay at revision 1 until a new request sees revision 2. The exercise uses separate connections. The local app uses one embedded PGlite instance.
 
 [Measure the combined query](performance.md) · [Replay a MongoDB collection](../integrations/mongodb/README.md)
 
@@ -79,58 +100,11 @@ No email, reminders or identities are involved. The report can show who is respo
 
 ## Requests
 
-Start the [local app](../README.md#run-the-full-app) first. The commands below use fictional data and a POSIX shell.
-
-```sh
-curl -fsS http://127.0.0.1:4173/api/health
-
-curl -fsS http://127.0.0.1:4173/graphql \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"{ quarters { quarter periods onTime eligible adjustedPct targetPct meetsTarget recoveredNeeded additionalNeeded } }"}'
-
-curl -fsS http://127.0.0.1:4173/graphql \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"query Month($p: String!) { report(period: $p) { summary { period revision onTime eligible adjustedPct meetsTarget } reviews { revision decision followUp { team task dueOn } } } }","variables":{"p":"2026-06"}}'
-```
-
-Use the revision returned by the read. This example assumes June has no reviews. Run it twice with revision zero to reproduce a conflict.
-
-```sh
-curl -i http://127.0.0.1:4173/api/reviews \
-  -H 'Content-Type: application/json' \
-  -d '{"period":"2026-06","expectedRevision":0,"decision":"flagged","note":"Confirm that all eight cancellations are excluded.","followUp":{"team":"reporting","task":"exclusions","dueOn":"2026-07-10"}}'
-```
-
-If that assignment was the first review, its revision is now 1. Read it back with the same query. To close it, use the following request.
-
-```sh
-curl -i http://127.0.0.1:4173/api/reviews \
-  -H 'Content-Type: application/json' \
-  -d '{"period":"2026-06","expectedRevision":1,"decision":"acknowledged","followUp":"complete","note":"All eight cancellations match the source."}'
-```
-
-| Result | Meaning |
-| --- | --- |
-| 201 | One new review was committed. |
-| 400 | The submission or query failed validation. |
-| 404 | The submission names a month outside the dataset. |
-| 409 | The expected revision is stale. Read again before choosing a decision. |
-| 422 | The month has no eligible tickets, or the requested change conflicts with the current assignment. |
-
-The decision is `flagged` or `acknowledged`. A trimmed note must contain 3 to 500 Unicode code points. The server accepts one bounded GraphQL read operation per request with no aliases or introspection. It limits JSON requests to 16 KiB. See the [schema](../src/server/api.ts) and [HTTP tests](../tests/server/app.test.ts).
+The [Node service](../src/server/app.ts) accepts `GET /api/health`, `POST /graphql` for reads and `POST /api/reviews` for new decisions. The [API walkthrough](api.md) uses a disposable session to read June, save a review, reproduce a conflict and complete the assignment. It includes [query validation](api.md#query-validation), [review errors](api.md#review-errors) and [HTTP errors](api.md#http-errors).
 
 ## Input contract
 
-The [offline importer](../scripts/reconcile.ts) accepts a UTF-8 JSON array of 1 to 1,000 synthetic tickets up to 1 MB. Every object contains exactly the following fields.
-
-| Field | Required value |
-| --- | --- |
-| `id` | Unique `T-YYMM-NNN` identifier matching the Riyadh closure month. |
-| `openedAt` and `closedAt` | Canonical UTC timestamps with milliseconds and a trailing `Z`. Closing cannot precede opening. Both UTC dates and the Riyadh closure month must fall in 2000 through 2099. |
-| `limitMinutes` | Integer from 1 to 1,440. |
-| `cancelled` | Boolean. |
-
-All tickets in one import must close in the same Riyadh month. Use the [July fixture](../examples/july.json) for the exact shape. The importer creates a new in-memory database without demo tickets. It rejects invalid input as a whole and writes only a complete JSON report to standard output. The app’s persistent store remains untouched.
+The [offline importer](../scripts/reconcile.ts) reads a [source array](evidence.md#source-array) of 1 to 1,000 fictional tickets. It loads one Riyadh month into a fresh in-memory database without demo tickets. The input must pass validation as a whole. On success, it writes a complete [evidence object](evidence.md#evidence-object) to standard output. [Rebuild the July example](evidence.md#build-a-fresh-export).
 
 ## Source comparison
 
@@ -140,7 +114,7 @@ The [two-file checker](../scripts/compare.mjs) validates the source and export s
 
 The [detail panel](../src/client/TracePanel.tsx) shows the original UTC instants, Riyadh time, elapsed duration and exact margin for a differing ID. Cancellation overrides the deadline. Durations can exceed 24 hours. The CLI only receives the comparison summary and differences. An explicit browser inspection keeps the differing rows in a temporary lookup by ID. Back closes the panel before leaving the comparison. The navigation entry records only that a panel opened. [Interaction tests](../tests/browser/trace.spec.ts) compare the three sample downloads byte for byte and check that locally selected files never become download links.
 
-The [shorter export](../examples/july-missing-midnight.json) comes from running the same SQL on a July input without `T-2607-001`. Both exports pass independent verification. Only one matches the supplied source. The [SQL regression](../tests/server/reconcile.test.ts) rebuilds both examples. The [CLI](../scripts/compare-files.mjs) returns 0 for agreement, 1 for a difference and 2 when either input is invalid or unreadable.
+The [shorter export](../examples/july-missing-midnight.json) comes from running the same SQL on a July input without `T-2607-001`. Both exports pass independent verification. Only one matches the supplied source. The [SQL regression](../tests/server/reconcile.test.ts) rebuilds both examples. The [CLI](../scripts/compare-files.mjs) distinguishes a difference from an invalid input through its [exit codes](evidence.md#exit-codes).
 
 ## Independent replay
 
@@ -173,4 +147,4 @@ For a practice run, use `npm run -s drill` after installing dependencies. The [d
 
 ## Reproduce the static build
 
-After `npm ci` and `npm run build`, run `npm run build:demo`. Serve the contents of `dist/demo` from a static HTTP server. The browser tests exercise this build and the local API build separately. Bundled libraries and font notices ship in `assets/notices.txt`.
+The [demo build](../scripts/demo.ts) replaces the client API module with [browser storage](../src/demo/browser.ts) at build time. It rejects sample reports with existing reviews or a nonzero revision. [Serve the static output](development.md#preview-the-static-demo) to try the result. Library and font notices ship in `assets/notices.txt`.
