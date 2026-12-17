@@ -15,6 +15,10 @@
 
 The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets and a snapshot of the SQL results. Each browser keeps its own last 20 reviews per month. Use sample notes only. The [local app](#run-the-full-app) runs the Node.js service with persistent PostgreSQL storage.
 
+## Print the month
+
+Select the printer beside **Export evidence** and choose your browser’s PDF option. The [one-page brief](src/client/MonthlyBrief.tsx) includes the original percentages, target decision and closest missed deadlines in Riyadh time. April lists the cancellations instead. The printout covers the whole month. A search, a simulated rule and private review notes stay off the page.
+
 ## Who checks a disputed result?
 
 In June, choose **Review** and **Assign to a team**. Pick **Reporting**, **Check cancellation exclusions** and a due date. Enter a sample note and choose **Save assignment**. Close the history. The report now shows the team, task and due date.

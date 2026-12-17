@@ -10,6 +10,7 @@ import {
   FileCheck2,
   LoaderCircle,
   PencilLine,
+  Printer,
   SlidersHorizontal,
 } from 'lucide-react';
 import { Header, LocalizedApp } from './Site';
@@ -21,6 +22,7 @@ import { useCopy } from './locale';
 import { PolicyPanel } from './PolicyPanel';
 import { readPolicyLink } from './policyLink';
 import { ComparePanel } from './ComparePanel';
+import { MonthlyBrief } from './MonthlyBrief';
 import { Investigation } from './Investigation';
 import { OpenAssignment } from './FollowUp';
 import { ReviewPanel, type Draft } from './ReviewPanel';
@@ -49,7 +51,8 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
     // another dialog) finish first so a pending save or draft stays intact.
     const lifetime = new AbortController();
     function followLink() {
-      const open = document.querySelector<HTMLDialogElement>('dialog[open]');
+      // A print preview temporarily closes the modal but leaves it mounted.
+      const open = document.querySelector<HTMLDialogElement>('dialog');
       if (open && !open.querySelector('.policy')) {
         open.addEventListener('close', followLink, { once: true, signal: lifetime.signal });
         return;
@@ -266,6 +269,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
         )}
         <a href="./assets/notices.txt">{t('Third-party notices', 'تراخيص المكوّنات')}</a>
       </footer>
+      {report && <MonthlyBrief report={report} />}
     </>
   );
 }
@@ -289,20 +293,32 @@ function ExportButton({ report }: { report: Report }) {
   }
   return (
     <span className="export">
-      <button
-        id="export"
-        className="secondary"
-        title={t(
-          'Download the full month as JSON, excluding review notes',
-          'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة',
-        )}
-        type="button"
-        disabled={state === 'pending'}
-        onClick={download}
-      >
-        {state === 'done' ? <Check /> : <Download />}
-        {t('Export evidence', 'تصدير الأدلة')}
-      </button>
+      <span className="export-actions">
+        <button
+          id="export"
+          className="secondary"
+          title={t(
+            'Download the full month as JSON, excluding review notes',
+            'تنزيل بيانات الشهر كاملة بصيغة JSON دون ملاحظات المراجعة',
+          )}
+          type="button"
+          disabled={state === 'pending'}
+          onClick={download}
+        >
+          {state === 'done' ? <Check /> : <Download />}
+          {t('Export evidence', 'تصدير الأدلة')}
+        </button>
+        <button
+          id="print-brief"
+          className="secondary"
+          type="button"
+          aria-label={t('Print monthly brief', 'طباعة ملخّص الشهر')}
+          title={t('Print monthly brief', 'طباعة ملخّص الشهر')}
+          onClick={() => window.print()}
+        >
+          <Printer />
+        </button>
+      </span>
       <span role="status">
         {state === 'done'
           ? t('Download started', 'بدأ التنزيل')

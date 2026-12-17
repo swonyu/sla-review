@@ -39,6 +39,12 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
 
+## Printed monthly brief
+
+The [print layout](../src/client/monthlyBrief.css) uses the current report even if the ticket log is filtered. The [brief](../src/client/MonthlyBrief.tsx) reads the summary and tickets only. It prints the original SLA, never a simulation. Late tickets are ordered by elapsed time beyond their own limit. At most three appear on the sheet. April lists its eight exclusions. The JSON filename identifies the corresponding full export.
+
+The report stays mounted during print preview. An open modal would make the report inaccessible to a PDF generator, so the [panel](../src/client/Panel.tsx) releases the modal until the browser finishes printing. The [browser test](../tests/browser/brief.spec.ts) checks draft recovery and waits for the review to close before following a queued rule link.
+
 ## Follow-up lifecycle
 
 A flagged decision may include a team, a task and a Gregorian due date. The date has no time zone or time of day. The [submission parser](../src/server/submission.ts) validates the fields. The [transition rules](../src/shared/followUp.ts) run after the revision check inside the transaction.

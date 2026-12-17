@@ -16,7 +16,34 @@ export function Panel({ title, subtitle, close, children, busy }: Props) {
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    return () => dialog.close();
+    // A modal makes the printable report inert. Release it while printing so
+    // the PDF can include the heading and table structure. Keep the draft mounted.
+    let resume: (() => void) | undefined;
+    const beforePrint = () => {
+      if (!dialog.open) return;
+      const focused = document.activeElement;
+      const body = dialog.querySelector('.panel-content');
+      const top = body?.scrollTop ?? 0;
+      dialog.close();
+      resume = () => {
+        if (!dialog.isConnected || dialog.open) return;
+        dialog.showModal();
+        if (focused instanceof HTMLElement && dialog.contains(focused))
+          focused.focus({ preventScroll: true });
+        if (body) body.scrollTop = top;
+      };
+    };
+    const afterPrint = () => {
+      resume?.();
+      resume = undefined;
+    };
+    window.addEventListener('beforeprint', beforePrint);
+    window.addEventListener('afterprint', afterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', beforePrint);
+      window.removeEventListener('afterprint', afterPrint);
+      dialog.close();
+    };
   }, []);
 
   return (

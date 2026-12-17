@@ -38,15 +38,15 @@ eachBuild((mode, base) => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-ticket="T-2606-002"]')).toBeFocused();
     await page.locator('[data-filter=cancelled]').click();
-    await expect(page.locator('tbody tr')).toHaveCount(8);
-    await expect(page.locator('tbody tr.cancelled')).toHaveCount(8);
+    await expect(page.locator('#ticket-log tbody tr')).toHaveCount(8);
+    await expect(page.locator('#ticket-log tbody tr.cancelled')).toHaveCount(8);
     await page.locator('.ticket-link').first().click();
     await expect(page.locator('dialog')).toContainText(/regardless of elapsed time/);
     await page.keyboard.press('Escape');
     await page.locator('#search').fill('unknown');
     await expect(page.locator('.no-match')).toBeVisible();
     await page.locator('.no-match button').click();
-    await expect(page.locator('tbody tr')).toHaveCount(10);
+    await expect(page.locator('#ticket-log tbody tr')).toHaveCount(10);
     await page.locator('#period').selectOption('2026-05');
     await expect(entries(page)).toHaveCount(40);
     await expect(page.locator('.comparison')).toContainText('83.3%');
@@ -63,7 +63,7 @@ eachBuild((mode, base) => {
   }) => {
     await page.goto(base());
     await page.locator('.exclusions').click();
-    await expect(page.locator('tbody tr.cancelled')).toHaveCount(8);
+    await expect(page.locator('#ticket-log tbody tr.cancelled')).toHaveCount(8);
     await page.locator('#compare').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('.month-detail')).toHaveCount(3);
@@ -75,7 +75,7 @@ eachBuild((mode, base) => {
     await dialog.locator('[data-period="2026-05"]').click();
     await expect(entries(page)).toHaveCount(40);
     await expect(page.locator('#period')).toHaveValue('2026-05');
-    await expect(page.locator('tbody tr')).toHaveCount(10);
+    await expect(page.locator('#ticket-log tbody tr')).toHaveCount(10);
     await page.setViewportSize({ width: 320, height: 680 });
     await page.locator('#language').click();
     await page.locator('#compare').click();
@@ -278,7 +278,7 @@ eachBuild((mode, base) => {
       });
       await page.goto(base());
       await expect(entries(page)).toHaveCount(100);
-      await expect(page.locator('footer')).toContainText('Browser storage is unavailable');
+      await expect(page.locator('footer.wrap')).toContainText('Browser storage is unavailable');
       await expect(page.locator('#review')).toHaveCount(0);
       await page.locator('#period').selectOption('2026-05');
       await expect(entries(page)).toHaveCount(40);
@@ -299,7 +299,7 @@ eachBuild((mode, base) => {
       });
       await page.goto(base());
       await expect(entries(page)).toHaveCount(100);
-      await expect(page.locator('footer')).toContainText('Browser storage is unavailable');
+      await expect(page.locator('footer.wrap')).toContainText('Browser storage is unavailable');
       await expect(page.locator('#review')).toHaveCount(0);
       const [download] = await Promise.all([
         page.waitForEvent('download'),

@@ -1,0 +1,190 @@
+import type { Report, Ticket } from '../shared/contract';
+import { useCopy } from './locale';
+import mark from './mark.svg';
+import './monthlyBrief.css';
+
+function overrun(ticket: Ticket) {
+  return Date.parse(ticket.closedAt) - Date.parse(ticket.openedAt) - ticket.limitMinutes * 60_000;
+}
+
+function SourceRows({ tickets, excluded }: { tickets: Ticket[]; excluded: boolean }) {
+  const { t, day, time, minutes } = useCopy();
+  const rows = excluded
+    ? tickets.filter((row) => row.cancelled).slice(0, 8)
+    : tickets
+        .filter((row) => row.outcome === 'late')
+        .sort((a, b) => overrun(a) - overrun(b))
+        .slice(0, 3);
+  if (!rows.length) return null;
+
+  return (
+    <table>
+      <caption>
+        {excluded
+          ? t('Excluded cancellations', 'التذاكر الملغاة المستثناة')
+          : t('Closest missed deadlines', 'أقل التذاكر تأخرًا')}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">{t('Ticket ID', 'رقم التذكرة')}</th>
+          <th scope="col">{t('Closed (Riyadh time)', 'الإغلاق بتوقيت الرياض')}</th>
+          <th scope="col">{t('Elapsed', 'المدة')}</th>
+          <th scope="col">{t('Limit', 'المهلة')}</th>
+          {!excluded && <th scope="col">{t('Over by', 'مدة التأخر')}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const extra = overrun(row);
+          return (
+            <tr key={row.id}>
+              <th scope="row">
+                <bdi dir="ltr">{row.id}</bdi>
+              </th>
+              <td>
+                <time dateTime={row.closedAt}>
+                  {day(row.closedAt)} <bdi dir="ltr">{time(row.closedAt)}</bdi>
+                </time>
+              </td>
+              <td>{minutes(row.elapsedMinutes)}</td>
+              <td>{minutes(row.limitMinutes)}</td>
+              {!excluded && (
+                <td className="flagged">
+                  {extra % 60_000 === 0
+                    ? minutes(extra / 60_000)
+                    : t(`${extra} ms`, `${extra} ملّي ثانية`)}
+                </td>
+              )}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+// Only the selected month's original summary and tickets belong on paper.
+export function MonthlyBrief({ report: { summary, tickets } }: { report: Report }) {
+  const { t, ar, month, outcomes } = useCopy();
+  const {
+    period,
+    total,
+    eligible,
+    onTime,
+    late,
+    cancelled,
+    targetPct,
+    meetsTarget,
+    adjustedPct,
+    reportedPct,
+  } = summary;
+  const needed = Math.ceil((targetPct * eligible) / 100);
+  const counts = { on_time: onTime, late, cancelled };
+
+  return (
+    <article className="monthly-brief">
+      <header>
+        <div className="brand">
+          <img alt="" src={mark} width="32" height="32" />
+          {t('SLA Review', 'مراجعة مستوى الخدمة')}
+        </div>
+        {t('Sample data', 'بيانات تجريبية')}
+      </header>
+      <div className="brief-title">
+        <h1>{t('On-time resolution', 'حل التذاكر ضمن المهلة')}</h1>
+        <time dateTime={period}>{month(period)}</time>
+      </div>
+      {meetsTarget === null ? (
+        <div>
+          <h2>{t('No eligible tickets', 'لا توجد تذاكر مشمولة')}</h2>
+          <p>
+            {t(
+              `All ${cancelled} tickets were cancelled. With no eligible tickets, there is no rate or target decision.`,
+              `أُلغيت التذاكر كلها وعددها ${cancelled}. لا توجد تذاكر مشمولة لحساب النسبة أو الحكم على تحقّق المستهدف.`,
+            )}
+          </p>
+        </div>
+      ) : (
+        <div className="brief-rates">
+          <div>
+            {t('Reported', 'حسب التقرير')}
+            <bdi dir="ltr">{reportedPct?.toFixed(1)}%</bdi>
+            {t(`${onTime} of ${total} closed`, `${onTime} من ${total} تذكرة مغلقة`)}
+          </div>
+          <div className={meetsTarget ? 'acknowledged' : 'flagged'}>
+            {t('Per SLA', 'حسب الاتفاقية')}
+            <bdi dir="ltr">{adjustedPct?.toFixed(1)}%</bdi>
+            {t(`${onTime} of ${eligible} eligible`, `${onTime} من ${eligible} تذكرة مشمولة`)}
+          </div>
+          <div>
+            <h2>
+              {ar && (meetsTarget ? 'تحقق المستهدف البالغ ' : 'لم يتحقق المستهدف البالغ ')}
+              <bdi dir="ltr">{targetPct}%</bdi>
+              {!ar && (meetsTarget ? ' target met' : ' target missed')}
+            </h2>
+            <p>
+              {t(`Needed ${needed} on time`, `المطلوب ضمن المهلة ${needed}`)}
+              {!meetsTarget && t(` · ${needed - onTime} short`, ` · النقص ${needed - onTime}`)}
+            </p>
+          </div>
+        </div>
+      )}
+      <section>
+        <h2>
+          {t(
+            `${total} closed tickets`,
+            total <= 10 ? `${total} تذاكر مغلقة` : `${total} تذكرة مغلقة`,
+          )}
+        </h2>
+        <div className="brief-tickets">
+          {eligible > 0 && (
+            <div className="legend brief-grid" aria-hidden="true">
+              {tickets.map((row) => (
+                <i key={row.id} className={row.outcome} />
+              ))}
+            </div>
+          )}
+          <ul className="legend">
+            {(['on_time', 'late', 'cancelled'] as const).map((outcome) => (
+              <li key={outcome}>
+                <i className={outcome} aria-hidden="true" />
+                <strong>{counts[outcome]}</strong> {outcomes[outcome]}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {eligible > 0 && (
+          <p>
+            {t(
+              'One square per ticket, in order of closure.',
+              'كل مربع يمثّل تذكرة حسب ترتيب الإغلاق.',
+            )}
+          </p>
+        )}
+      </section>
+      <SourceRows tickets={tickets} excluded={meetsTarget === null} />
+      <section>
+        <h2>{t('Calculation rules', 'قواعد الاحتساب')}</h2>
+        <p>
+          {t(
+            'The closing date in Riyadh determines the month. ',
+            'يُحدّد تاريخ الإغلاق بتوقيت الرياض شهر التقرير. ',
+          )}
+          {meetsTarget === null
+            ? t(
+                'The SLA excludes every cancellation, even when a ticket closes within its deadline.',
+                'تستثني الاتفاقية كل تذكرة ملغاة، حتى لو أُغلقت ضمن المهلة.',
+              )
+            : t(
+                'The report divides on-time resolutions by all closed tickets. The SLA excludes cancellations regardless of duration. Closing exactly at the deadline counts as on time. The target applies before rounding.',
+                'يقسم التقرير عدد التذاكر المحلولة ضمن المهلة على كل التذاكر المغلقة. تستثني الاتفاقية التذاكر الملغاة مهما كانت مدتها. يُعدّ الإغلاق عند انتهاء المهلة التزامًا بها. تُقارن النسبة بالمستهدف قبل التقريب.',
+              )}
+        </p>
+      </section>
+      <footer>
+        {t('Full evidence file', 'ملف الأدلة الكامل')}
+        <bdi dir="ltr">sla-review-{period}.json</bdi>
+      </footer>
+    </article>
+  );
+}
