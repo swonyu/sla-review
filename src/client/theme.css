@@ -1,7 +1,6 @@
 /* Keep the print palette independent of the selected screen appearance. */
 :root {
   color-scheme: light;
-  --mono: 'Geist Mono Variable', ui-monospace, monospace;
   --canvas: #f3f7f6;
   --mast: #ffffffef;
   --marker: #855100;

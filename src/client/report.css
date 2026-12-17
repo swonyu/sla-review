@@ -20,7 +20,9 @@
   font-size: 0.9rem;
 }
 .eyebrow:lang(en) {
-  font: 440 0.75rem/1.6 var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
@@ -36,19 +38,21 @@
   font-size: clamp(2.4rem, 4.2vw, 3.625rem);
   line-height: 1.1;
   margin-top: 7px;
-  font-weight: 530;
   text-wrap: balance;
 }
 .page-title:lang(en) h1 {
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
 }
 .page-title h1:lang(ar) {
-  font-weight: 600;
-  line-height: 1.27;
+  line-height: 1.35;
 }
 .month {
   align-self: flex-end;
   margin-bottom: 4px;
+}
+/* Keep the footer below the fold while the report loads. */
+.dashboard:has(> .notice.loading) {
+  min-block-size: 100svh;
 }
 .overview {
   display: grid;
@@ -76,7 +80,7 @@
 }
 .score-heading h2 {
   font-size: 1rem;
-  font-weight: 550;
+  font-weight: 600;
 }
 .verdict {
   font-size: 0.91rem;
@@ -102,11 +106,11 @@
   bottom: 0;
   display: block;
   text-align: center;
-  font-family: 'Geist Variable', system-ui, sans-serif;
-  font-size: 21cqi;
-  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  font-size: 20cqi;
+  font-weight: 670;
   line-height: 1.05;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.04em;
   color: var(--ink);
 }
 .score span {
@@ -245,6 +249,11 @@
   }
   .page-title h1 {
     font-size: 1.8rem;
+  }
+}
+@container page (17rem <= width < 35rem) {
+  .page-title h1:lang(ar) {
+    font-size: clamp(1.5rem, 8cqi, 2.4rem);
   }
 }
 @container page (width < 17rem) {

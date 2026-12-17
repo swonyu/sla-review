@@ -24,18 +24,21 @@
 }
 .brand {
   font-size: 1.22rem;
-  font-weight: 610;
+  font-weight: 680;
   gap: 10px;
   color: var(--ink);
 }
+.brand:lang(ar) {
+  font-size: clamp(1rem, 1.65vw, 1.22rem);
+}
 .brand:lang(en) {
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
 }
 .utilities {
   gap: 4px;
 }
 .masthead #language:lang(en) {
-  font: 0.89rem var(--mono);
+  font-size: 0.89rem;
   min-width: 36px;
 }
 .masthead .language {
@@ -168,7 +171,8 @@
 .menu-content #navigation > :is(a, button)::before {
   counter-increment: link;
   content: counter(link, decimal-leading-zero);
-  font: 0.82rem var(--mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .menu-trigger {
@@ -190,7 +194,7 @@
 .small-verify {
   display: none;
 }
-@media (width < 40rem) {
+@media (width < 42rem) {
   .proof-link .small-verify {
     display: block;
   }
@@ -249,10 +253,12 @@
     min-height: 40px;
   }
 }
-@media (width < 25rem) {
+@media (width < 28rem) {
   .long-name {
     display: none;
   }
+}
+@media (width < 25rem) {
   .masthead .brand {
     font-size: 0.94rem;
   }
@@ -267,5 +273,22 @@
   }
   .masthead #theme {
     width: 32px;
+  }
+}
+@media (width < 22rem) {
+  .mast-content {
+    padding-inline: 4px;
+    column-gap: 3px;
+  }
+  .masthead .brand {
+    font-size: 0.84rem;
+    gap: 4px;
+  }
+  .brand img {
+    width: 23px;
+    height: 23px;
+  }
+  .utilities .proof-link {
+    margin-inline-start: 0;
   }
 }

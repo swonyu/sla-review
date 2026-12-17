@@ -24,10 +24,8 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "@fontsource-variable/geist": "5.3.1",
-    "@fontsource-variable/geist-mono": "5.3.1",
-    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
-    "@fontsource/instrument-serif": "5.3.1",
+    "@fontsource-variable/alexandria": "5.3.1",
+    "@fontsource-variable/space-grotesk": "5.3.1",
     "graphql": "16.15.0",
     "idb": "8.0.4",
     "lucide-react": "1.94.0",

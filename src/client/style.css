@@ -1,5 +1,5 @@
 :root {
-  font-family: 'Geist Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  font-family: 'Space Grotesk Variable', 'Alexandria Variable', system-ui, sans-serif;
   color: var(--body);
   background: var(--canvas);
   font-synthesis: none;
@@ -34,17 +34,17 @@ body {
   width: min(1280px, 92%);
   margin-inline: auto;
 }
-h1,
 h2,
 h3,
 strong {
-  font-weight: 560;
+  font-weight: 600;
 }
 h1 {
+  font-weight: 700;
   font-size: clamp(1.625rem, 2.45vw, 2.125rem);
 }
 h1:lang(en) {
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 h2 {
   font-size: 1.1875rem;
@@ -1280,15 +1280,6 @@ footer a {
 h1 em {
   color: var(--accent);
   font-style: normal;
-  font-weight: 300;
-}
-h1 em:lang(en) {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-weight: 400;
-  font-style: italic;
-  letter-spacing: -0.035em;
-  font-size: 1.1em;
-  margin-inline-start: 0.047em;
 }
 
 /* Keep the decorative strands behind the title and outside print layouts. */

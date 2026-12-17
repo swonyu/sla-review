@@ -1,12 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { Globe2, Moon, Sun } from 'lucide-react';
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-import '@fontsource/instrument-serif/latin-400-italic.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-300.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/alexandria';
 import './theme.css';
 import './style.css';
 import './dashboard.css';
