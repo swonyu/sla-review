@@ -6,7 +6,7 @@
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
 
-[Trace a MongoDB record](integrations/mongodb/README.md) · [GraphQL read times](docs/performance.md) · [Review save times](docs/review-writes.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
+[Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml) · [Trace a MongoDB record](integrations/mongodb/README.md) · [GraphQL read times](docs/performance.md) · [Review save times](docs/review-writes.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
 
 ## Investigate the result
 
@@ -81,7 +81,7 @@ The [independent calculation](scripts/audit.mjs) uses timestamps and cancellatio
 
 ## Run the full app
 
-Use Node.js 22.14 or later and npm. No database installation, API key or account is required.
+Use Node.js 22.24.0 or 26.15.1 with npm. No database installation, API key or account is required.
 
 ```sh
 npm ci
@@ -89,6 +89,8 @@ npm start
 ```
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). The app stores its local database in `.data/` and retains every revision. Use `PORT` or `SLA_DATA_DIR` to change these defaults. Keep the directory on a local disk. A second server cannot safely use it at the same time.
+
+On Ubuntu 24.04, [a test run with Node.js 24.14.0](https://github.com/swonyu/sla-review/actions/runs/50123977402) stopped at the same V8 WebAssembly check reported in [nodejs/node#66366](https://github.com/nodejs/node/issues/66366).
 
 ## Can a restore lose a review?
 

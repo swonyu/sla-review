@@ -6,7 +6,7 @@
 
 [![مقارنة نسبة التقرير بنسبة الالتزام بالاتفاقية مع سجل التذاكر وحالة كل تذكرة](docs/overview-ar.png)](https://swonyu.github.io/sla-review/)
 
-[من MongoDB إلى PostgreSQL](integrations/mongodb/README.md) · [زمن استعلام GraphQL](docs/performance.md) · [زمن حفظ المراجعة](docs/review-writes.md)
+[نتائج البناء والاختبارات](https://github.com/swonyu/sla-review/actions/workflows/verify.yml) · [من MongoDB إلى PostgreSQL](integrations/mongodb/README.md) · [زمن استعلام GraphQL](docs/performance.md) · [زمن حفظ المراجعة](docs/review-writes.md)
 
 ## راجع النتيجة بنفسك
 
@@ -69,7 +69,7 @@ node scripts/compare-files.mjs examples/july.json examples/july-missing-midnight
 
 ## تشغيل التطبيق محليًا
 
-ثبّت Node.js بإصدار 22.14 أو أحدث مع npm، ثم نفّذ الأمرين من المجلد الرئيسي للمشروع.
+ثبّت الإصدار 22.24.0 أو 26.15.1 من Node.js مع npm، ثم نفّذ الأمرين من المجلد الرئيسي للمشروع.
 
 ```sh
 npm ci
@@ -77,6 +77,8 @@ npm start
 ```
 
 افتح [التطبيق المحلي](http://127.0.0.1:4173). لا تحتاج إلى حساب أو مفتاح خدمة أو تثبيت قاعدة بيانات منفصلة.
+
+على Ubuntu 24.04، [توقّفت الاختبارات مع Node.js 24.14.0](https://github.com/swonyu/sla-review/actions/runs/50123977402) عند فحص داخلي لـ WebAssembly في محرّك V8. ورد الخطأ نفسه في [بلاغ Node.js رقم 66366](https://github.com/nodejs/node/issues/66366).
 
 ## هل يبطّئ الأرشيف تقرير يونيو؟
 
