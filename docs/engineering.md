@@ -42,16 +42,24 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 
 1. The [React client](../src/client/api.ts) requests the period list, quarters, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
-3. [Review submission](../src/server/database.ts#L185-L222) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
+3. [Review submission](../src/server/database.ts#L208-L255) checks the expected revision and looks for an eligible ticket. The insert rechecks both conditions. A unique key on `(period, revision)` allows only one of two [competing saves](../tests/server/app.test.ts#L109-L130) to succeed. The other gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
 
 ### One aggregate read per report
 
-The [reader](../src/server/database.ts#L133-L183) holds one pending query per read transaction. The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
+The [reader](../src/server/database.ts#L156-L206) shares one aggregate query across the period list, quarters and report summary. For an existing month, GraphQL [loads tickets and reviews only when requested](../tests/server/report-fields.test.ts). A summary alone takes one SQL query, a summary with reviews takes two, and the full report with tickets and reviews takes three.
+
+The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
 
 [Measure the combined query](performance.md) · [Replay a MongoDB collection](../integrations/mongodb/README.md)
+
+### Which months accept a review?
+
+The report and the save use the same [month boundaries](../src/server/database.ts#L133-L154). A ticket closed at midnight on July 1 in Riyadh counts in July. One closed at midnight on August 1 counts in August. PostgreSQL returns the opening and closing times as whole milliseconds since the Unix epoch. This preserves [historical UTC timestamps](../tests/server/review-window.test.ts) even when the database session uses a different time zone.
+
+The eligibility check can stop at the first non-cancelled ticket. If it finds none, a second check distinguishes a month with no tickets (404) from one with only cancellations (422 for a current revision). For an existing month, a stale revision takes precedence (409). The [save benchmark](review-writes.md) times successful saves and the 404 and 422 responses. Separate tests cover [revision conflicts](../tests/server/app.test.ts#L109-L130) and [rollback after an assignment fails](../tests/server/followUp.test.ts#L19-L39).
 
 ## Printed monthly brief
 

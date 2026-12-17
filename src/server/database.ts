@@ -110,7 +110,7 @@ export async function openDatabase(dataDir?: string, { seed = true } = {}) {
   }
 }
 
-type TicketRow = Omit<Ticket, 'openedAt' | 'closedAt'> & { openedAt: Date; closedAt: Date };
+type TicketRow = Omit<Ticket, 'openedAt' | 'closedAt'> & { openedAt: number; closedAt: number };
 type ReviewRow = Omit<Review, 'createdAt'> & { createdAt: Date };
 
 function serializeReview(row: ReviewRow): Review {
@@ -130,6 +130,29 @@ async function recentReviews(tx: Transaction, period: string, limit: number) {
   return rows.map(serializeReview);
 }
 
+// Use the same indexable Riyadh window for ticket reads and review eligibility.
+const closedInMonth = `
+  closed_at >= (($1 || '-01')::timestamp AT TIME ZONE 'Asia/Riyadh')
+  AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')`;
+
+async function monthlyTickets(tx: Transaction, period: string) {
+  // Historical offsets can include seconds or move an instant into BC locally.
+  // Return whole epoch milliseconds so JS never parses a session-local date.
+  const { rows } = await tx.query<TicketRow>(
+    `SELECT id, floor(extract(epoch FROM opened_at) * 1000)::float8 AS "openedAt",
+            floor(extract(epoch FROM closed_at) * 1000)::float8 AS "closedAt",
+            limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
+     FROM outcomes WHERE ${closedInMonth}
+     ORDER BY closed_at, id`,
+    [period],
+  );
+  return rows.map((row) => ({
+    ...row,
+    openedAt: new Date(row.openedAt).toISOString(),
+    closedAt: new Date(row.closedAt).toISOString(),
+  }));
+}
+
 // A report read needs the same monthly counts in three places. Share one
 // in-flight query inside this read transaction, never between HTTP requests.
 export function queries(tx: Transaction) {
@@ -147,6 +170,18 @@ export function queries(tx: Transaction) {
   let request: ReturnType<typeof load> | undefined;
   const aggregates = () => (request ??= load());
 
+  // GraphQL invokes only the selected list fields, still inside this transaction.
+  async function reportFields({ period }: { period: string }) {
+    if (!isPeriod(period)) return null;
+    const summary = (await aggregates()).periods.find((row) => row.period === period);
+    if (!summary) return null;
+    return {
+      summary,
+      tickets: () => monthlyTickets(tx, period),
+      reviews: () => recentReviews(tx, period, 20),
+    };
+  }
+
   return {
     async periods(): Promise<Summary[]> {
       return (await aggregates()).periods;
@@ -156,44 +191,42 @@ export function queries(tx: Transaction) {
       return (await aggregates()).quarters;
     },
 
-    async report({ period }: { period: string }): Promise<Report | null> {
-      if (!isPeriod(period)) return null;
-      const summary = (await aggregates()).periods.find((row) => row.period === period);
-      if (!summary) return null;
-      const tickets = await tx.query<TicketRow>(
-        `SELECT id, opened_at AS "openedAt", closed_at AS "closedAt",
-                limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
-         FROM outcomes
-         WHERE closed_at >= (($1 || '-01')::timestamp AT TIME ZONE 'Asia/Riyadh')
-           AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')
-         ORDER BY closed_at, id`,
-        [period],
-      );
+    reportFields,
+
+    async report(input: { period: string }): Promise<Report | null> {
+      const fields = await reportFields(input);
+      if (!fields) return null;
       return {
-        summary,
-        tickets: tickets.rows.map((row) => ({
-          ...row,
-          openedAt: row.openedAt.toISOString(),
-          closedAt: row.closedAt.toISOString(),
-        })),
-        reviews: await recentReviews(tx, period, 20),
+        summary: fields.summary,
+        tickets: await fields.tickets(),
+        reviews: await fields.reviews(),
       };
     },
   };
 }
+
+// An eligible ticket settles the question. Only when none exists do we
+// distinguish a cancelled-only month from a missing month.
+const reviewState = `
+  SELECT coalesce((SELECT max(revision) FROM reviews WHERE period = $1), 0) AS revision,
+         CASE WHEN EXISTS (SELECT 1 FROM tickets WHERE ${closedInMonth} AND NOT cancelled) THEN true
+              WHEN EXISTS (SELECT 1 FROM tickets WHERE ${closedInMonth}) THEN false
+         END AS eligible`;
 
 export async function submit(
   db: PGlite,
   input: Submission,
 ): Promise<Review | 'unknown-period' | 'ineligible' | 'conflict' | 'invalid-follow-up'> {
   const { period, expectedRevision, decision, note } = input;
+  // PostgreSQL has no year zero. Preserve the unknown-period response.
+  if (!isPeriod(period) || period.startsWith('0000-')) return 'unknown-period';
   return db.transaction(async (tx) => {
     const {
-      rows: [summary],
-    } = await tx.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
-    if (!summary) return 'unknown-period';
-    if (summary.revision !== expectedRevision) return 'conflict';
-    if (!summary.eligible) return 'ineligible';
+      rows: [state],
+    } = await tx.query<{ revision: number; eligible: boolean | null }>(reviewState, [period]);
+    if (state.eligible === null) return 'unknown-period';
+    if (state.revision !== expectedRevision) return 'conflict';
+    if (!state.eligible) return 'ineligible';
 
     const [latest] = await recentReviews(tx, period, 1);
     const followUp = resolveFollowUp(latest, input);
@@ -204,8 +237,8 @@ export async function submit(
       rows: [review],
     } = await tx.query<ReviewRow>(
       `INSERT INTO reviews (period, revision, decision, note)
-       SELECT period, revision + 1, $3, $4 FROM summaries
-       WHERE period = $1 AND revision = $2 AND eligible > 0
+       SELECT $1, revision + 1, $3, $4 FROM (${reviewState}) AS state
+       WHERE revision = $2 AND eligible
        ON CONFLICT (period, revision) DO NOTHING
        RETURNING revision, decision, note, created_at AS "createdAt"`,
       [period, expectedRevision, decision, note],

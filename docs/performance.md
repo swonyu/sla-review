@@ -4,11 +4,13 @@ The June report still contains 100 tickets when the archive grows from three mon
 
 The [previous implementation](https://github.com/swonyu/sla-review/blob/c09f87a7532c5001efce62d26e305cad0063438e/src/server/database.ts) computed the monthly counts separately for the month list, quarter totals and selected month. It formatted every closing instant to find June’s tickets.
 
-The [current reader](../src/server/database.ts#L133-L183) shares the pending aggregate query across fields in one read transaction. A subsequent request gets a fresh reader, so a new review is visible immediately. PostgreSQL groups by local month before formatting the label. The detail query uses the closing-time index from midnight in Riyadh up to, but excluding, the next month.
+The [current reader](../src/server/database.ts#L133-L206) shares the pending aggregate query across fields in one read transaction. A subsequent request gets a fresh reader, so a new review is visible immediately. PostgreSQL groups by local month before formatting the label. The detail query can use the closing-time index from midnight in Riyadh up to, but excluding, the next month.
 
 ## Check the evidence
 
 From the repository root, run `node scripts/read-samples.mjs`. It checks that the [recorded result digests](report-samples.jsonl) agree and recalculates this table. No packages are required.
+
+The table compares the previous reader at `c09f87a` with the shared reader at `b95df65`. Both queries request the ticket list and review history. The current GraphQL reader also [skips lists the caller omits](../tests/server/report-fields.test.ts). The recorded timings predate that change.
 
 All times are milliseconds, **median / p95**. SQL includes conversion to the report object. GraphQL times a separate in-process query through the service.
 
@@ -21,7 +23,7 @@ All times are milliseconds, **median / p95**. SQL includes conversion to the rep
 | 120,148 | Previous | 199.179 / 200.813 | 200.356 / 201.484 | 0 |
 | 120,148 | Shared | 43.842 / 45.206 | 44.555 / 45.618 | 3,981,312 |
 
-**What it costs.** Building the index takes space and adds work to ticket inserts. The aggregate still reads the full history once. Even a single report field now reads the other months’ summaries. The benefit measured here applies to a combined request. A separate workload would need its own measurement.
+**What it costs.** Building the index takes space and adds work to ticket inserts. The aggregate still reads the full history once, even when the caller asks for just one month’s summary. The [review save benchmark](review-writes.md) measures a different operation. The new save checks for an eligible ticket without calculating monthly rates.
 
 ## Run a fresh comparison
 
@@ -42,7 +44,7 @@ cp scripts/measure-reports.ts "$previous/scripts/"
 (cd "$previous" && npm ci && node --import tsx scripts/measure-reports.ts samples)
 ```
 
-Compare both digests at each size before comparing timings. To reproduce the run order, use **previous, shared, shared, previous, shared, previous, previous, shared**. Run one process at a time.
+To measure the shared reader used in the table, repeat the temporary directory steps with `b95df65` in place of `c09f87a7532c5001efce62d26e305cad0063438e`. Compare both digests at each size before comparing timings. To reproduce the run order, use **previous, shared, shared, previous, shared, previous, previous, shared**. Run one process at a time.
 
 ## Method and limits
 

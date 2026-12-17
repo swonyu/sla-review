@@ -6,7 +6,7 @@
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
 
-[Trace a MongoDB record into PostgreSQL](integrations/mongodb/README.md) · [Reproduce a GraphQL timing comparison](docs/performance.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
+[Trace a MongoDB record](integrations/mongodb/README.md) · [GraphQL read times](docs/performance.md) · [Review save times](docs/review-writes.md) · [Rehearse a restore](#can-a-restore-lose-a-review)
 
 ## Investigate the result
 
@@ -111,6 +111,8 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 
 June has the same 100 tickets with or without ten years of older closures. In a [local benchmark](docs/performance.md) with 120,148 synthetic tickets, sharing one SQL aggregation and indexing the closing time reduced the median combined GraphQL read from **200.4 ms to 44.6 ms**. Both versions returned the same data. Run `node scripts/read-samples.mjs` to recalculate the table or `npm run benchmark` after installation to measure your own machine.
 
+A [separate benchmark of review saves](docs/review-writes.md) used 101,148 synthetic tickets and timed 96 attempts per month per version. July’s first ticket qualified, so the new eligibility check stopped there. The median July save fell from **144.4 ms to 1.1 ms**. In August the check had to rule out all 11,000 cancelled tickets. These timings cover the local service with an in-memory database, excluding HTTP and browser work.
+
 The [optional MongoDB replay](integrations/mongodb/README.md) follows July’s 11 tickets through an indexed query, a PostgreSQL calculation and an independent file comparison. It checks the two midnight boundaries and rejects a partial import. The main app needs no separate database server.
 
 ## Inspect the implementation
@@ -120,9 +122,9 @@ The [optional MongoDB replay](integrations/mongodb/README.md) follows July’s 1
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
 | Could two different files produce the same rate? | [Match by ticket ID](scripts/compare.mjs) | [Swapped IDs](tests/evidence/compare.test.mjs) · [Browser comparison](tests/browser/source.spec.ts) |
-| What if two reviewers save at once? | [Revision check](src/server/database.ts#L185-L222) | [Competing requests](tests/server/app.test.ts) |
-| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L185-L222) | [Rollback and retry](tests/server/followUp.test.ts) |
-| What if a second server opens the same data? | [Directory lock](src/server/app.ts#L88-L110) | [Process and alias test](tests/server/ownership.test.ts) |
+| What if two reviewers save at once? | [Revision check](src/server/database.ts#L208-L246) | [Competing requests](tests/server/app.test.ts#L109-L130) |
+| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L223-L255) | [Rollback and retry](tests/server/followUp.test.ts#L19-L39) |
+| What if a second server opens the same data? | [Directory lock](src/server/app.ts#L89-L124) | [Process and alias test](tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](src/demo/browser.ts) | [Browser journeys](tests/browser/review.spec.ts) |
 

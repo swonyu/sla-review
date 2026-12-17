@@ -140,9 +140,11 @@ export async function queryReports(db: PGlite, value: unknown) {
   if (errors.length) return invalidQuery(errors[0].message);
 
   const variableValues = value.variables;
-  const result = await db.transaction(async (tx) =>
-    execute({ schema, document, variableValues, rootValue: queries(tx) }),
-  );
+  const result = await db.transaction(async (tx) => {
+    const { periods, quarters, reportFields } = queries(tx);
+    const rootValue = { periods, quarters, report: reportFields };
+    return execute({ schema, document, variableValues, rootValue });
+  });
   if (result.errors?.length) {
     if (!result.errors[0].path) return invalidQuery('Invalid query variables.');
     throw result.errors[0];
