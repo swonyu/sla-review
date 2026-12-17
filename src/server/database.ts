@@ -1,8 +1,8 @@
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { isPeriod } from './submission.js';
-import type { Report, Review, Submission, Summary, Ticket } from '../shared/contract.js';
+import type { Quarter, Report, Review, Submission, Summary, Ticket } from '../shared/contract.js';
 import { resolveFollowUp } from '../shared/followUp.js';
-
+import { quarterSchema } from './quarters.js';
 const schema = `
   CREATE TABLE IF NOT EXISTS tickets (
     id text PRIMARY KEY,
@@ -95,6 +95,7 @@ export async function openDatabase(dataDir?: string, { seed = true } = {}) {
   try {
     await db.transaction(async (tx) => {
       await tx.exec(schema);
+      await tx.exec(quarterSchema);
       if (seed) await tx.exec(sample);
     });
     return db;
@@ -128,6 +129,10 @@ export function queries(tx: Transaction) {
   return {
     async periods(): Promise<Summary[]> {
       return (await tx.query<Summary>('SELECT * FROM summaries ORDER BY period DESC')).rows;
+    },
+
+    async quarters(): Promise<Quarter[]> {
+      return (await tx.query<Quarter>('SELECT * FROM quarters ORDER BY quarter DESC')).rows;
     },
 
     async report({ period }: { period: string }): Promise<Report | null> {

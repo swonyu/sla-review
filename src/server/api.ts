@@ -6,6 +6,7 @@ import { queries, submit } from './database.js';
 const schema = buildSchema(`
   type Query {
     periods: [Summary!]!
+    quarters: [Quarter!]!
     report(period: String!): Report
   }
   type Report {
@@ -25,6 +26,23 @@ const schema = buildSchema(`
     adjustedPct: Float
     meetsTarget: Boolean
     revision: Int!
+  }
+  type Quarter {
+    quarter: String!
+    periods: [String!]!
+    total: Int!
+    onTime: Int!
+    late: Int!
+    cancelled: Int!
+    eligible: Int!
+    adjustedPct: Float
+    targetPct: Int
+    meetsTarget: Boolean
+    recoveredNeeded: Int
+    additionalNeeded: Int
+    recoveredPct: Float
+    additionalPct: Float
+    oneAddedPct: Float
   }
   enum Outcome { on_time late cancelled }
   type Ticket {
@@ -106,7 +124,7 @@ export async function queryReports(db: PGlite, value: unknown) {
   }
 
   // The public graph is acyclic and at most four fields deep. Disallowing
-  // aliases and introspection keeps one report and one periods lookup per request.
+  // aliases and introspection keeps each root lookup to at most one per request.
   const operations = document.definitions.filter((def) => def.kind === Kind.OPERATION_DEFINITION);
   if (operations.length !== 1 || operations[0].operation !== 'query') {
     return invalidQuery('Send a single read query.');

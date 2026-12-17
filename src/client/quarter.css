@@ -1,0 +1,62 @@
+#quarter {
+  margin-block-end: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.quarter-heading,
+#quarter-gap dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 14px;
+}
+.quarter-heading h3 {
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+#quarter-rate {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+#quarter p + p {
+  margin-block-start: 4px;
+}
+#quarter-base bdi,
+#quarter-gap summary,
+#quarter-gap dd span {
+  font-weight: 700;
+}
+#quarter-gap {
+  margin-block-start: 4px;
+}
+#quarter-gap summary {
+  color: var(--accent);
+  margin-block: 8px;
+  padding-block: 10px;
+  outline-offset: 1px;
+  cursor: pointer;
+}
+#quarter-gap summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#quarter-gap dl {
+  margin: 12px 0;
+  padding-inline: 14px;
+  background: var(--subtle);
+  border-inline-start: 3px solid var(--accent);
+}
+#quarter-gap dl > div {
+  padding-block: 9px;
+}
+#quarter-gap dl > div + div {
+  border-block-start: 1px solid var(--line);
+}
+#quarter-gap dd {
+  margin: 0;
+}
+#quarter-gap dd bdi {
+  white-space: nowrap;
+}

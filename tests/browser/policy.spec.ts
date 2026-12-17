@@ -204,28 +204,40 @@ eachBuild((mode, base) => {
   });
 
   if (mode === 'client') {
-    test('a linked report arriving during comparison waits for its own dialog', async ({
+    test('loading a linked report blocks stale comparisons and opens only the rule', async ({
       page,
     }) => {
       await page.goto(base());
-      await expect(page.locator('#test-policy')).toBeVisible();
+      await expect(page.locator('#compare')).toBeEnabled();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       await page.route(
         '**/graphql',
         async (route) => {
-          await page.locator('.monthly').waitFor();
+          await gate;
           await route.continue();
         },
         { times: 1 },
       );
-      await followLink(page, '#policy/2026-05/90/71/exclude');
-      await expect(page.locator('#period')).toHaveValue('2026-05');
-      await page.locator('#compare').click();
+      try {
+        await followLink(page, '#policy/2026-05/90/71/exclude');
+        await expect(page.locator('#period')).toHaveValue('2026-05');
+        await expect(page.locator('#compare')).toBeDisabled();
+        await expect(page.locator('dialog')).toHaveCount(0);
+        await expect(page.locator('[data-ticket]')).toHaveCount(0);
+      } finally {
+        release();
+      }
       await expect(page.locator('[data-ticket]')).toHaveCount(40);
       await expect(page.locator('dialog[open]')).toHaveCount(1);
-      await expect(page.locator('#panel-title')).toHaveText('Compare months');
-      await page.keyboard.press('Escape');
       await expect(page.locator('#policy-limit')).toHaveValue('71');
       await expect(page.locator('.rule-score')).toContainText('33 / 36');
+      await page.keyboard.press('Escape');
+      await page.locator('#compare').click();
+      await expect(page.locator('#panel-title')).toHaveText('Compare months');
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
     });
   }
 });

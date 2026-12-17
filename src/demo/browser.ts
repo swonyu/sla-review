@@ -3,10 +3,12 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { disableStorage, isReadOnly } from '../client/storage';
 import { isFollowUp, resolveFollowUp } from '../shared/followUp';
 import { parseSubmission } from '../server/submission';
-import type { Report, Review, Submission } from '../shared/contract';
+import type { Quarter, Report, Review, Submission } from '../shared/contract';
 
 declare const __SAMPLE_REPORTS__: Report[];
+declare const __SAMPLE_QUARTERS__: Quarter[];
 const sample = __SAMPLE_REPORTS__;
+const quarters = __SAMPLE_QUARTERS__;
 export const browserOnly = true;
 
 interface ReviewsDB extends DBSchema {
@@ -106,7 +108,7 @@ export async function loadReport(period: string) {
   const reports = await readReports();
   const report = reports.find((item) => item.summary.period === period);
   if (!report) throw new Error('Unknown reporting period.');
-  return { periods: reports.map((item) => item.summary), report };
+  return { periods: reports.map((item) => item.summary), quarters, report };
 }
 
 function fail(status: number): never {

@@ -1,16 +1,19 @@
 import { ArrowRight, Check, CircleMinus, CircleX } from 'lucide-react';
-import type { Summary } from '../shared/contract';
+import type { Quarter, Summary } from '../shared/contract';
 import { useCopy } from './locale';
+import { QuarterBreakdown } from './Quarter';
 import { Panel } from './Panel';
 
 interface Props {
   periods: Summary[];
   current: string;
+  quarter?: Quarter;
+  linked: boolean;
   choose: (period: string) => void;
   close: () => void;
 }
 
-export function ComparePanel({ periods, current, choose, close }: Props) {
+export function ComparePanel({ periods, current, quarter, linked, choose, close }: Props) {
   const { t, month } = useCopy();
   return (
     <Panel
@@ -18,13 +21,14 @@ export function ComparePanel({ periods, current, choose, close }: Props) {
       subtitle={t('On-time resolution', 'حل التذاكر ضمن المهلة')}
       close={close}
     >
-      <div className="panel-content monthly">
-        <p className="muted">
-          {t(
-            'Each month uses its own closed tickets. The SLA excludes cancellations before comparing the on-time rate with the target.',
-            'يستند كل شهر إلى التذاكر التي أُغلقت فيه. تُستثنى التذاكر الملغاة قبل مقارنة نسبة الالتزام بالمستهدف.',
-          )}
-        </p>
+      <div
+        className="panel-content monthly"
+        role="region"
+        aria-labelledby="panel-title"
+        tabIndex={0}
+        data-linked={linked || undefined}
+      >
+        {quarter && <QuarterBreakdown value={quarter} />}
         {periods.map((item) => {
           const { period, meetsTarget, targetPct, reportedPct, adjustedPct } = item;
           return (

@@ -20,6 +20,14 @@ The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 ti
 
 [Compare the three months](months.png) · [Inspect one ticket](ticket.png)
 
+## Comparing a quarter
+
+The [quarter view](../src/server/quarters.ts) groups the monthly rows by Gregorian quarter in Riyadh. It adds the counts before division. [Q2](https://swonyu.github.io/sla-review/#quarter/2026-Q2) contains 148 closed tickets, with 20 cancellations, 115 on time and 13 late. The result is `(85 + 30) / (92 + 36)`, or **89.8%**. April has a row with zero eligible tickets. A missing April row would instead suppress the entire quarterly rate.
+
+The comparison uses a common monthly target as a benchmark. It makes no assumption about an additional quarterly obligation. If the three monthly targets differ, the rate remains visible without a verdict. If no tickets qualify, both rate and verdict are absent.
+
+For a target `t`, eligible count `n` and on-time count `s`, the shortfall in hundredths of a ticket is `g = max(t × n − 100 × s, 0)`. Moving one closure from late to on time reduces `g` by 100. Adding an on-time ticket reduces it by only `100 − t`, since the eligible count grows too. Rounding up after division gives the minimum change for each scenario. At 100%, no number of extra on-time tickets can offset an existing miss. The [database tests](../tests/server/quarters.test.ts) cover incomplete quarters, different targets and rounding. The [browser tests](../tests/browser/quarter.spec.ts) also compare the export bytes before and after a simulation.
+
 ## Testing a proposed rule
 
 The [simulator](../src/shared/policy.ts) reads the full report already in memory. Filtering the log never changes its inputs. Set a whole target from 1 to 100 percent, a common limit from 1 to 1,440 minutes or the original ticket limits, and the treatment of cancellations. A counted cancellation is a miss and never becomes a late ticket that could be rescued by a longer deadline.
@@ -32,9 +40,9 @@ The smallest feasible uniform limit is the required ranked duration among non-ca
 
 ## Local request path
 
-1. The [React client](../src/client/api.ts) requests the period list, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
+1. The [React client](../src/client/api.ts) requests the period list, quarters, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
-3. [Review submission](../src/server/database.ts#L158-L195) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
+3. [Review submission](../src/server/database.ts#L163-L200) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
@@ -61,6 +69,10 @@ Start the [local app](../README.md#run-the-full-app) first. The commands below u
 
 ```sh
 curl -fsS http://127.0.0.1:4173/api/health
+
+curl -fsS http://127.0.0.1:4173/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ quarters { quarter periods onTime eligible adjustedPct targetPct meetsTarget recoveredNeeded additionalNeeded } }"}'
 
 curl -fsS http://127.0.0.1:4173/graphql \
   -H 'Content-Type: application/json' \

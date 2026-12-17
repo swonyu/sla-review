@@ -14,7 +14,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Header, LocalizedApp } from './Site';
-import type { Report, Summary } from '../shared/contract';
+import type { Quarter, Report, Summary } from '../shared/contract';
 import { isReadOnly, subscribeStorage } from './storage';
 import { browserOnly, loadReport } from './api';
 import { downloadEvidence } from './evidence';
@@ -27,6 +27,8 @@ import { Investigation } from './Investigation';
 import { OpenAssignment } from './FollowUp';
 import { ReviewPanel, type Draft } from './ReviewPanel';
 
+const quarterLink = '#quarter/2026-Q2';
+
 function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const { t, month, decision } = useCopy();
   const readOnly = useSyncExternalStore(subscribeStorage, isReadOnly);
@@ -35,6 +37,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const [testing, setTesting] = useState(!!replay);
 
   const [periods, setPeriods] = useState<Summary[]>([]);
+  const [quarters, setQuarters] = useState<Quarter[]>([]);
   const [loaded, setReport] = useState<Report>();
   // The selector updates one render before the loading effect runs.
   // Never let a new month point at an old export or review.
@@ -42,25 +45,30 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const [retry, setRetry] = useState(0);
   const [failedPeriod, setFailedPeriod] = useState<string>();
   const failed = failedPeriod === period;
-  const [comparing, setComparing] = useState(false);
+  const [comparing, setComparing] = useState<'link' | 'toolbar' | null>(() =>
+    location.hash === quarterLink ? 'link' : null,
+  );
   const [reviewing, setReviewing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft | undefined>>({});
 
   useEffect(() => {
-    // A rule link can also be pasted into this tab. Let an open review (or
+    // A comparison or rule link can also be pasted into this tab. Let an open review (or
     // another dialog) finish first so a pending save or draft stays intact.
     const lifetime = new AbortController();
     function followLink() {
       // A print preview temporarily closes the modal but leaves it mounted.
       const open = document.querySelector<HTMLDialogElement>('dialog');
-      if (open && !open.querySelector('.policy')) {
+      if (open && !open.querySelector('.policy, .monthly[data-linked]')) {
         open.addEventListener('close', followLink, { once: true, signal: lifetime.signal });
         return;
       }
       const next = readPolicyLink(location.hash);
       setReplay(next);
       setTesting(!!next);
-      if (next) setPeriod(next.period);
+      const showQuarter = location.hash === quarterLink;
+      setComparing(showQuarter ? 'link' : null);
+      if (showQuarter) setPeriod('2026-06');
+      else if (next) setPeriod(next.period);
     }
     window.addEventListener('hashchange', followLink, { signal: lifetime.signal });
     return () => lifetime.abort();
@@ -74,6 +82,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
       .then((result) => {
         if (!active) return;
         setPeriods(result.periods);
+        setQuarters(result.quarters);
         setReport(result.report);
       })
       .catch(() => {
@@ -93,7 +102,17 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
     }
   }
 
+  function closeComparison() {
+    setComparing(null);
+    if (comparing === 'link' && location.hash === quarterLink)
+      history.replaceState(history.state, '', location.pathname + location.search);
+  }
+
   function choosePeriod(next: string) {
+    // An explicit month selection takes precedence over a queued link.
+    if (location.hash === quarterLink)
+      history.replaceState(history.state, '', location.pathname + location.search);
+    setComparing(null);
     dismissPolicy();
     setPeriod(next);
   }
@@ -127,7 +146,8 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
             aria-haspopup="dialog"
             aria-label={t('Compare months', 'مقارنة الأشهر')}
             title={t('Compare months', 'مقارنة الأشهر')}
-            onClick={() => setComparing(true)}
+            onClick={() => setComparing('toolbar')}
+            disabled={!report}
           >
             <ChartNoAxesCombined />
             <span>{t('Compare months', 'مقارنة الأشهر')}</span>
@@ -221,15 +241,14 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
         ) : (
           <Investigation key={period} report={report} />
         )}
-        {comparing && (
+        {report && comparing && (
           <ComparePanel
             periods={periods}
             current={period}
-            close={() => setComparing(false)}
-            choose={(value) => {
-              choosePeriod(value);
-              setComparing(false);
-            }}
+            quarter={quarters.find((entry) => entry.periods.includes(period))}
+            linked={comparing === 'link'}
+            close={closeComparison}
+            choose={choosePeriod}
           />
         )}
         {report && testing && !comparing && !reviewing && (

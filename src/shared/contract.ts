@@ -15,6 +15,24 @@ export interface Summary {
   revision: number;
 }
 
+export interface Quarter {
+  quarter: string; // YYYY-Qn
+  periods: string[]; // Observed months in ascending order
+  total: number;
+  onTime: number;
+  late: number;
+  cancelled: number;
+  eligible: number;
+  adjustedPct: number | null;
+  targetPct: number | null;
+  meetsTarget: boolean | null;
+  recoveredNeeded: number | null;
+  additionalNeeded: number | null;
+  recoveredPct: number | null;
+  additionalPct: number | null;
+  oneAddedPct: number | null;
+}
+
 export interface Ticket {
   id: string;
   openedAt: string;

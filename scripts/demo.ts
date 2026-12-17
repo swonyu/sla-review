@@ -17,7 +17,7 @@ const sample = await db
       }
       reports.push(report);
     }
-    return reports;
+    return { reports, quarters: await sql.quarters() };
   })
   .finally(() => db.close());
 
@@ -27,7 +27,10 @@ await build({
   resolve: {
     alias: [{ find: /^\.\/api$/, replacement: resolve('src/demo/browser.ts') }],
   },
-  define: { __SAMPLE_REPORTS__: JSON.stringify(sample) },
+  define: {
+    __SAMPLE_REPORTS__: JSON.stringify(sample.reports),
+    __SAMPLE_QUARTERS__: JSON.stringify(sample.quarters),
+  },
   build: { outDir: 'dist/demo' },
 });
 await writeFile('dist/demo/.nojekyll', '');

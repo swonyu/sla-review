@@ -1,6 +1,6 @@
 # SLA Review
 
-[Open the demo](https://swonyu.github.io/sla-review/) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
+[Open the demo](https://swonyu.github.io/sla-review/) · [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Find a missing ticket](https://swonyu.github.io/sla-review/verify.html#source) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [العربية](README.ar.md) · [SQL rules](src/server/database.ts#L34-L62) · [API examples](docs/engineering.md#requests)
 
 **The June report says 85%. The service agreement says 92.4%.** Both use the same 85 on-time resolutions. The report counts all 100 closed tickets. The agreement excludes the eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
@@ -14,6 +14,12 @@
 4. Use **Export evidence** to download the entire month. Filters change what you see. They never change the calculation. Review notes and assignments stay out of the export.
 
 The [public demo](https://swonyu.github.io/sla-review/) uses fictional tickets and a snapshot of the SQL results. Each browser keeps its own last 20 reviews per month. Use sample notes only. The [local app](#run-the-full-app) runs the Node.js service with persistent PostgreSQL storage.
+
+## June passed. Did the quarter?
+
+[Open Q2](https://swonyu.github.io/sla-review/#quarter/2026-Q2) and expand **What would it take to reach the target?** The team resolved **115 of 128** eligible tickets on time. That’s **89.8%**, just below the 90% target shared by all three months. June contributes 92 tickets, May 36 and April none. Averaging monthly percentages would give May as much weight as June.
+
+Resolving one late ticket in time would have been enough (116 of 128). Adding a new on-time ticket increases both counts (116 of 129), so the team would still fall short. It would take two (117 of 130). The [PostgreSQL view](src/server/quarters.ts) calculates both scenarios without changing the source tickets.
 
 ## What if the report leaves out a ticket?
 
@@ -94,8 +100,8 @@ The result is **9 of 10 eligible, exactly 90%**. Ticket `T-2607-003` missed the 
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](src/server/database.ts) | [Rounding boundary](tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](src/shared/policy.ts) | [Thresholds](tests/server/policy.test.ts) · [Replay and export](tests/browser/policy.spec.ts) |
 | Could two different files produce the same rate? | [Match by ticket ID](scripts/compare.mjs) | [Swapped IDs](tests/evidence/compare.test.mjs) · [Browser comparison](tests/browser/source.spec.ts) |
-| What if two reviewers save at once? | [Revision check](src/server/database.ts#L158-L195) | [Competing requests](tests/server/app.test.ts) |
-| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L158-L195) | [Rollback and retry](tests/server/followUp.test.ts) |
+| What if two reviewers save at once? | [Revision check](src/server/database.ts#L163-L200) | [Competing requests](tests/server/app.test.ts) |
+| What if saving the assignment fails? | [Review and assignment transaction](src/server/database.ts#L163-L200) | [Rollback and retry](tests/server/followUp.test.ts) |
 | What if a second server opens the same data? | [Directory lock](src/server/app.ts#L87) | [Process and alias test](tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](scripts/audit.mjs) | [Altered exports](tests/evidence/audit.test.mjs) · [Offline check](tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](src/demo/browser.ts) | [Browser journeys](tests/browser/review.spec.ts) |
