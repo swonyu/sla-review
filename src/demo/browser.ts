@@ -1,0 +1,131 @@
+// Static demonstrations use precomputed SQL output. No review goes to a server.
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { disableStorage, isReadOnly } from '../client/storage';
+import { parseSubmission } from '../server/submission';
+import type { Report, Review, Submission } from '../shared/contract';
+
+declare const __SAMPLE_REPORTS__: Report[];
+const sample = __SAMPLE_REPORTS__;
+export const browserOnly = true;
+
+interface ReviewsDB extends DBSchema {
+  history: { key: string; value: Review[] };
+}
+
+// The sample must remain usable if storage is blocked, full, or taken away after opening.
+function inspectionOnly() {
+  disableStorage();
+  return null;
+}
+
+const database = new Promise<IDBPDatabase<ReviewsDB> | null>((resolve, reject) => {
+  openDB<ReviewsDB>('sla-review.demo.v1', 1, {
+    upgrade(db) {
+      db.createObjectStore('history');
+    },
+    blocked() {
+      resolve(inspectionOnly());
+    },
+    blocking(_oldVersion, _newVersion, event) {
+      (event.target as IDBDatabase).close();
+      inspectionOnly();
+    },
+    terminated() {
+      inspectionOnly();
+    },
+  }).then((db) => {
+    if (isReadOnly()) db.close();
+    resolve(isReadOnly() ? null : db);
+  }, reject);
+}).catch(inspectionOnly);
+
+function historyFor(period: string, stored: Review[] | undefined) {
+  if (stored === undefined) return [];
+  if (
+    !Array.isArray(stored) ||
+    stored.length > 20 ||
+    stored.some((review, index) => {
+      const { revision, decision, note, createdAt } = review;
+      return (
+        revision !== stored[0].revision - index ||
+        !parseSubmission({
+          period,
+          expectedRevision: revision - 1,
+          decision,
+          note,
+        }) ||
+        typeof createdAt !== 'string' ||
+        !Number.isFinite(Date.parse(createdAt))
+      );
+    })
+  )
+    throw new Error('Invalid local review history');
+  return stored;
+}
+
+async function readReports() {
+  const db = await database;
+  if (!db || isReadOnly()) return sample;
+  try {
+    return await Promise.all(
+      sample.map(async ({ summary, tickets }) => {
+        const reviews = historyFor(summary.period, await db.get('history', summary.period));
+        const revision = reviews[0]?.revision ?? 0;
+        return { summary: { ...summary, revision }, tickets, reviews };
+      }),
+    );
+  } catch {
+    inspectionOnly();
+    return sample;
+  }
+}
+
+export async function loadReport(period: string) {
+  const reports = await readReports();
+  const report = reports.find((item) => item.summary.period === period);
+  if (!report) throw new Error('Unknown reporting period.');
+  return { periods: reports.map((item) => item.summary), report };
+}
+
+function fail(status: number): never {
+  throw Object.assign(new Error('Could not record a local review.'), { status });
+}
+
+export async function saveReview(input: Submission): Promise<Review> {
+  const valid = parseSubmission(input);
+  if (!valid) fail(400);
+  const { period, decision, note, expectedRevision } = valid;
+  const report = sample.find((item) => item.summary.period === period);
+  if (!report) fail(404);
+  if (!report.summary.eligible) fail(422);
+  const db = await database;
+  if (!db || isReadOnly()) fail(503);
+
+  // A single read-write transaction serializes updates from separate tabs.
+  try {
+    const tx = db.transaction('history', 'readwrite');
+    try {
+      const history = historyFor(period, await tx.store.get(period));
+      if ((history[0]?.revision ?? 0) !== expectedRevision) {
+        await tx.done;
+        fail(409);
+      }
+      const review = {
+        revision: expectedRevision + 1,
+        decision,
+        note,
+        createdAt: new Date().toISOString(),
+      };
+      await Promise.all([tx.store.put([review, ...history].slice(0, 20), period), tx.done]);
+      return review;
+    } catch (error) {
+      // If a request aborts the transaction, consume both failures.
+      await tx.done.catch(() => undefined);
+      throw error;
+    }
+  } catch (error) {
+    if ((error as { status?: number }).status === 409) throw error;
+    inspectionOnly();
+    fail(503);
+  }
+}

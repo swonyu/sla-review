@@ -1,0 +1,162 @@
+import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { isPeriod } from './submission.js';
+import type { Report, Review, Submission, Summary, Ticket } from '../shared/contract.js';
+
+const schema = `
+  CREATE TABLE IF NOT EXISTS tickets (
+    id text PRIMARY KEY,
+    opened_at timestamptz NOT NULL,
+    closed_at timestamptz NOT NULL CHECK (closed_at >= opened_at),
+    limit_minutes integer NOT NULL CHECK (limit_minutes > 0),
+    cancelled boolean NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS reviews (
+    period text NOT NULL,
+    revision integer NOT NULL CHECK (revision > 0),
+    decision text NOT NULL CHECK (decision IN ('acknowledged', 'flagged')),
+    note text NOT NULL CHECK (char_length(note) BETWEEN 3 AND 500),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (period, revision)
+  );
+
+  CREATE OR REPLACE VIEW outcomes AS
+  SELECT id, opened_at, closed_at, limit_minutes,
+         to_char(closed_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM') AS period,
+         extract(epoch FROM closed_at - opened_at) / 60 AS elapsed_minutes,
+         CASE
+           WHEN cancelled THEN 'cancelled'
+           WHEN closed_at - opened_at <= limit_minutes * interval '1 minute' THEN 'on_time'
+           ELSE 'late'
+         END AS outcome, cancelled
+  FROM tickets;
+
+  CREATE OR REPLACE VIEW summaries AS
+  WITH counts AS (
+    SELECT period, count(*)::int AS total,
+           (count(*) FILTER (WHERE outcome = 'on_time'))::int AS on_time,
+           (count(*) FILTER (WHERE outcome = 'late'))::int AS late,
+           (count(*) FILTER (WHERE outcome <> 'cancelled'))::int AS eligible,
+           90 AS target
+    FROM outcomes
+    GROUP BY period
+  )
+  SELECT period, total, on_time AS "onTime", late, total - eligible AS cancelled, eligible,
+         target AS "targetPct",
+         CASE WHEN eligible > 0 THEN round(100.0 * on_time / total, 1)::float8 END AS "reportedPct",
+         round(100.0 * on_time / nullif(eligible, 0), 1)::float8 AS "adjustedPct",
+         (100 * on_time >= target * nullif(eligible, 0)) AS "meetsTarget",
+         coalesce((SELECT max(revision) FROM reviews WHERE period = counts.period), 0) AS revision
+  FROM counts;
+`;
+
+// The first closure in each period is midnight in Riyadh. Spread cancellations
+// and missed deadlines across the month so adjacent rows include different cases.
+const sample = `
+  WITH months(month, total, on_time, late) AS (
+    VALUES (DATE '2026-06-01', 100, 85, 7),
+           (DATE '2026-05-01',  40, 30, 6),
+           (DATE '2026-04-01',   8,  0, 0)
+  ), slots AS (
+    SELECT 'T-' || to_char(month, 'YYMM') || '-' || lpad(n::text, 3, '0') AS id,
+           (month::timestamp AT TIME ZONE 'Asia/Riyadh')
+             + ((n - 1) * 720 / total) * interval '1 hour' AS closed_at,
+           ((n - 1) * 17) % total AS slot, on_time, late
+    FROM months CROSS JOIN LATERAL generate_series(1, total) AS n
+  ), durations AS (
+    SELECT id, closed_at, slot >= on_time + late AS cancelled,
+           CASE
+             WHEN slot >= on_time + late THEN CASE WHEN slot % 2 = 0 THEN 8 ELSE 95 END
+             WHEN slot = 0 THEN 60
+             WHEN slot < on_time THEN 10 + slot % 50
+             ELSE 61 + (slot - on_time) * 5
+           END AS minutes
+    FROM slots
+  )
+  INSERT INTO tickets (id, opened_at, closed_at, limit_minutes, cancelled)
+  SELECT id, closed_at - minutes * interval '1 minute', closed_at, 60, cancelled
+  FROM durations
+  ON CONFLICT (id) DO NOTHING;
+`;
+
+export async function openDatabase(dataDir?: string, { seed = true } = {}) {
+  const db = new PGlite(dataDir);
+  try {
+    await db.transaction(async (tx) => {
+      await tx.exec(schema);
+      if (seed) await tx.exec(sample);
+    });
+    return db;
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
+}
+
+type TicketRow = Omit<Ticket, 'openedAt' | 'closedAt'> & { openedAt: Date; closedAt: Date };
+type ReviewRow = Omit<Review, 'createdAt'> & { createdAt: Date };
+
+function serializeReview(row: ReviewRow): Review {
+  return { ...row, createdAt: row.createdAt.toISOString() };
+}
+
+export function queries(tx: Transaction) {
+  return {
+    async periods(): Promise<Summary[]> {
+      return (await tx.query<Summary>('SELECT * FROM summaries ORDER BY period DESC')).rows;
+    },
+
+    async report({ period }: { period: string }): Promise<Report | null> {
+      if (!isPeriod(period)) return null;
+      const {
+        rows: [summary],
+      } = await tx.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
+      if (!summary) return null;
+      const tickets = await tx.query<TicketRow>(
+        `SELECT id, opened_at AS "openedAt", closed_at AS "closedAt",
+                limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
+         FROM outcomes WHERE period = $1 ORDER BY closed_at, id`,
+        [period],
+      );
+      const reviews = await tx.query<ReviewRow>(
+        `SELECT revision, decision, note, created_at AS "createdAt"
+         FROM reviews WHERE period = $1 ORDER BY revision DESC LIMIT 20`,
+        [period],
+      );
+      return {
+        summary,
+        tickets: tickets.rows.map((row) => ({
+          ...row,
+          openedAt: row.openedAt.toISOString(),
+          closedAt: row.closedAt.toISOString(),
+        })),
+        reviews: reviews.rows.map(serializeReview),
+      };
+    },
+  };
+}
+
+// One statement checks the latest revision and appends its successor. The
+// composite primary key also protects against concurrent inserts of that revision.
+export async function submit(
+  db: PGlite,
+  input: Submission,
+): Promise<Review | 'unknown-period' | 'ineligible' | 'conflict'> {
+  const { period, expectedRevision, decision, note } = input;
+  const {
+    rows: [review],
+  } = await db.query<ReviewRow>(
+    `INSERT INTO reviews (period, revision, decision, note)
+     SELECT period, revision + 1, $3, $4 FROM summaries
+     WHERE period = $1 AND revision = $2 AND eligible > 0
+     ON CONFLICT (period, revision) DO NOTHING
+     RETURNING revision, decision, note, created_at AS "createdAt"`,
+    [period, expectedRevision, decision, note],
+  );
+  if (review) return serializeReview(review);
+  const {
+    rows: [summary],
+  } = await db.query<Summary>('SELECT * FROM summaries WHERE period = $1', [period]);
+  if (!summary) return 'unknown-period';
+  return summary.eligible ? 'conflict' : 'ineligible';
+}

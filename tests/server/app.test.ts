@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { get } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+
+import { createApp } from '../../src/server/app.js';
+import type { Report, Summary, Submission } from '../../src/shared/contract.js';
+
+const summaryFields = `
+  period total onTime late cancelled eligible targetPct reportedPct adjustedPct meetsTarget revision
+`;
+const query = `query Read($period: String!) {
+  periods { ${summaryFields} }
+  report(period: $period) {
+    summary { ${summaryFields} }
+    tickets { id openedAt closedAt limitMinutes elapsedMinutes cancelled outcome }
+    reviews { revision decision note createdAt }
+  }
+}`;
+
+const submission: Submission = {
+  period: '2026-06',
+  expectedRevision: 0,
+  decision: 'flagged',
+  note: 'Check exclusions.',
+};
+
+async function start(t: TestContext, dataDir?: string) {
+  const app = await createApp({ dataDir });
+  t.after(app.close);
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const address = app.server.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+
+  function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+    return fetch(url + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: url, ...headers },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function read(period: string) {
+    const response = await post('/graphql', { query, variables: { period } });
+    assert.equal(response.status, 200);
+    const result = (await response.json()) as {
+      data: { report: Report | null; periods: Summary[] };
+    };
+    return result.data;
+  }
+
+  return { url, read, post, save: (body: unknown) => post('/api/reviews', body) };
+}
+
+test('Riyadh closure month, inclusive limit and cancellation exclusions reconcile to the headline', async (t) => {
+  const { read } = await start(t);
+  const { report, periods } = await read('2026-06');
+  assert.ok(report);
+  assert.deepEqual(
+    periods.map(({ period }) => period),
+    ['2026-06', '2026-05', '2026-04'],
+  );
+  assert.deepEqual(periods[0], report.summary);
+  assert.deepEqual(report.summary, {
+    period: '2026-06',
+    total: 100,
+    onTime: 85,
+    late: 7,
+    cancelled: 8,
+    eligible: 92,
+    targetPct: 90,
+    reportedPct: 85,
+    adjustedPct: 92.4,
+    meetsTarget: true,
+    revision: 0,
+  });
+  assert.equal(report.tickets[0].closedAt, '2026-05-31T21:00:00.000Z');
+  assert.equal(report.tickets[0].elapsedMinutes, 60);
+  assert.equal(report.tickets[0].outcome, 'on_time');
+  assert.equal(new Set(report.tickets.map((ticket) => ticket.id)).size, 100);
+  assert.ok(report.tickets.some((ticket) => ticket.cancelled && ticket.elapsedMinutes < 60));
+  assert.ok(report.tickets.some((ticket) => ticket.cancelled && ticket.elapsedMinutes > 60));
+
+  for (const ticket of report.tickets) {
+    const elapsed = (Date.parse(ticket.closedAt) - Date.parse(ticket.openedAt)) / 60000;
+    assert.equal(ticket.elapsedMinutes, elapsed);
+    assert.equal(
+      ticket.outcome,
+      ticket.cancelled ? 'cancelled' : elapsed <= ticket.limitMinutes ? 'on_time' : 'late',
+    );
+  }
+
+  assert.equal(periods[1].adjustedPct, 83.3);
+  assert.equal(periods[1].meetsTarget, false);
+  assert.equal(periods[2].eligible, 0);
+  assert.equal(periods[2].adjustedPct, null);
+  assert.equal(periods[2].reportedPct, null);
+  assert.equal(periods[2].meetsTarget, null);
+  assert.equal((await read('2026-03')).report, null);
+});
+
+test('two simultaneous submissions for one revision yield one decision and one conflict', async (t) => {
+  const { save, read } = await start(t);
+  const original = await read(submission.period);
+  const responses = await Promise.all([
+    save(submission),
+    save({ ...submission, decision: 'acknowledged', note: 'تمت المراجعة' }),
+  ]);
+  const [saved, stale] = responses.sort((a, b) => a.status - b.status);
+  assert.equal(saved.status, 201);
+  assert.equal(stale.status, 409);
+  const receipt = await saved.json();
+  const { report, periods } = await read(submission.period);
+  assert.ok(report);
+  assert.deepEqual(report.reviews, [receipt]);
+  assert.equal(report.reviews[0].revision, 1);
+  assert.equal(new Date(report.reviews[0].createdAt).toISOString(), report.reviews[0].createdAt);
+  assert.equal(report.summary.revision, 1);
+  assert.equal(periods[0].revision, 1);
+  assert.equal(periods[1].revision, 0);
+  assert.deepEqual(report.tickets, original.report?.tickets);
+  assert.equal((await save(submission)).status, 409);
+});
+
+test('only eligible periods accept a strict submission and a trimmed 3 to 500 code point note', async (t) => {
+  const { save, read } = await start(t);
+  for (const change of [
+    { period: '2026-13' },
+    { period: '2026-6' },
+    { expectedRevision: -1 },
+    { expectedRevision: 1.5 },
+    { expectedRevision: '0' },
+    { expectedRevision: 2 ** 31 },
+    { decision: 'approve' },
+    { extra: false },
+    { note: 123 },
+    { note: '   ' },
+    { note: ' 😀😀 ' },
+    { note: '😀'.repeat(501) },
+    { note: 'abc\u0000' },
+    { note: 'bad\ud800' },
+  ]) {
+    const response = await save({ ...submission, ...change });
+    assert.equal(response.status, 400);
+    assert.equal(typeof ((await response.json()) as { error: unknown }).error, 'string');
+  }
+  assert.equal((await save({ ...submission, period: '2026-03' })).status, 404);
+  assert.equal((await save({ ...submission, period: '2026-04' })).status, 422);
+  assert.deepEqual((await read(submission.period)).report?.reviews, []);
+  const note = "تأكد من وقت الإغلاق '";
+  const response = await save({ ...submission, note: '  ' + note + '\n' });
+  assert.equal(response.status, 201);
+  assert.equal((await read(submission.period)).report?.reviews[0].note, note);
+  for (const [index, boundary] of ['😀'.repeat(3), '😀'.repeat(500)].entries()) {
+    assert.equal(
+      (await save({ ...submission, expectedRevision: index + 1, note: boundary })).status,
+      201,
+    );
+  }
+});
+
+test('history survives reopening and returns the newest 20 reviews without losing the revision count', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sla-review-'));
+  try {
+    await t.test('create 21 versions', async (writer) => {
+      const { save } = await start(writer, dir);
+      for (let i = 0; i < 21; i++) {
+        const response = await save({
+          ...submission,
+          expectedRevision: i,
+          note: `Review ${i + 1}`,
+        });
+        assert.equal(response.status, 201);
+        await response.json();
+      }
+    });
+    await t.test('read the same database', async (reader) => {
+      const { read, save } = await start(reader, dir);
+      const { report } = await read(submission.period);
+      assert.ok(report);
+      assert.equal(report.summary.total, 100);
+      assert.equal(report.summary.revision, 21);
+      assert.deepEqual(
+        report.reviews.map((review) => review.revision),
+        Array.from({ length: 20 }, (_, i) => 21 - i),
+      );
+      assert.equal(report.reviews[0].note, 'Review 21');
+      assert.equal((await save(submission)).status, 409);
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('GraphQL limits the request to one bounded read operation', async (t) => {
+  const { post } = await start(t);
+  for (const body of [
+    { query: '{' },
+    { query: '{periods {secret}}' },
+    { query: '{__schema {types {name}}}' },
+    { query: 'mutation {change}' },
+    { query: 'query A {periods {total}} query B {periods {total}}' },
+    { query: '{extra: periods {total}}' },
+    { query: '{periods {total {total}}}' },
+    { query: '{periods {' + 'total '.repeat(310) + '}}' },
+    { query, variables: [] },
+    { query, variables: { period: 202606 } },
+    { query },
+  ]) {
+    const response = await post('/graphql', body);
+    assert.equal(response.status, 400);
+    assert.ok(Array.isArray(((await response.json()) as { errors: unknown }).errors));
+  }
+});
+
+test('loopback guard checks the host, port, origin, JSON type and body size', async (t) => {
+  const { url, post, save } = await start(t);
+  assert.deepEqual(await (await fetch(url + '/api/health')).json(), { ok: true });
+  const wrongHost = await new Promise<number | undefined>((resolve, reject) => {
+    get(url + '/api/health', { headers: { Host: '127.0.0.1:1' } }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  assert.equal(wrongHost, 403);
+  assert.equal(
+    (await post('/api/reviews', submission, { Origin: 'https://example.invalid' })).status,
+    403,
+  );
+  assert.equal(
+    (await post('/api/reviews', submission, { 'Content-Type': 'text/plain' })).status,
+    415,
+  );
+  assert.equal((await fetch(url + '/api/reviews')).status, 405);
+  assert.equal((await save({ ...submission, note: 'a'.repeat(17000) })).status, 413);
+  const bad = await fetch(url + '/api/reviews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{',
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await save(submission)).status, 201);
+});

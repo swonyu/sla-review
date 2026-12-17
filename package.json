@@ -1,0 +1,45 @@
+{
+  "name": "sla-review",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trace a service-level metric to the tickets behind it and record a review in English or Arabic.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "npm run typecheck && tsc -p tsconfig.server.json && vite build",
+    "start": "npm run build && npm run serve",
+    "serve": "node dist/server/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/server/*.test.ts tests/evidence/*.test.mjs",
+    "test:browser": "playwright test",
+    "build:demo": "tsx scripts/demo.ts",
+    "check": "npm run build && npm test && npm run build:demo && npm run test:browser",
+    "verify": "node scripts/verify.mjs",
+    "reconcile": "tsx scripts/reconcile.ts",
+    "format:check": "prettier --check src scripts tests *.ts index.html *.json"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/noto-sans-arabic": "5.3.1",
+    "graphql": "16.15.0",
+    "idb": "8.0.4",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

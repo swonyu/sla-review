@@ -1,0 +1,84 @@
+# How a ticket reaches the report
+
+[Interactive demo](https://swonyu.github.io/sla-review/) · [Project overview](../README.md) · [Arabic guide](../README.ar.md)
+
+The input is a set of closed service tickets. Two questions drive the implementation. Which tickets belong in the rate? Can a second reviewer reproduce the decision without trusting the dashboard?
+
+## The rule
+
+A ticket belongs to its closing month in `Asia/Riyadh`. An opening on 31 May with a closure at midnight on 1 June counts in June. Cancellations take precedence over elapsed time. For all other tickets, resolution exactly at the limit is on time. A millisecond after it is late.
+
+| Month | On time | Late | Cancelled | All closed | Eligible | Reported | Per agreement | Outcome |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| June | 85 | 7 | 8 | 100 | 92 | 85.0% | 92.4% | Met |
+| May | 30 | 6 | 4 | 40 | 36 | 75.0% | 83.3% | Missed |
+| April | 0 | 0 | 8 | 8 | 0 | No rate | No rate | No decision |
+
+The [SQL views](../src/server/database.ts#L23-L51) compute both rates and compare `100 × onTime` with `targetPct × eligible` before rounding. When no tickets qualify, the report deliberately suppresses both rates. A month with no closed tickets has no report.
+
+The [threshold regression](../tests/server/threshold.test.ts) uses 188 of 209 tickets. That displays as 90.0% at one decimal place. The underlying result is below 90%, so the target was missed.
+
+[Compare the three months](months.png) · [Inspect one ticket](ticket.png)
+
+## Local request path
+
+1. The [React client](../src/client/api.ts) requests the period list, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
+2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
+3. [Review submission](../src/server/database.ts#L139-L155) uses the expected revision and the period in one conditional insert. A unique key on `(period, revision)` prevents competing saves from creating two winners. A stale save gets HTTP 409. The reviewer can reload the history and choose again without retyping the note.
+4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. A [separate verifier](../scripts/verify.mjs) uses the raw timestamps and cancellation flags, with no PostgreSQL or browser dependency.
+
+A review records a judgment. It never changes a ticket or a historical percentage. There are no user identities or attested approvals in this sample.
+
+## Requests
+
+Start the [local app](../README.md#run-the-full-app) first. The commands below use fictional data and a POSIX shell.
+
+```sh
+curl -fsS http://127.0.0.1:4173/api/health
+
+curl -fsS http://127.0.0.1:4173/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"query Month($p: String!) { report(period: $p) { summary { period revision onTime eligible adjustedPct meetsTarget } } }","variables":{"p":"2026-06"}}'
+```
+
+Use the revision returned by the read. This example assumes June has no reviews. Run it twice with revision zero to reproduce a conflict.
+
+```sh
+curl -i http://127.0.0.1:4173/api/reviews \
+  -H 'Content-Type: application/json' \
+  -d '{"period":"2026-06","expectedRevision":0,"decision":"flagged","note":"Confirm that all eight cancellations are excluded."}'
+```
+
+| Result | Meaning |
+| --- | --- |
+| 201 | One new review was committed. |
+| 400 | The submission or query failed validation. |
+| 404 | The submission names a month outside the dataset. |
+| 409 | The expected revision is stale. Read again before choosing a decision. |
+| 422 | The month has no eligible tickets to review. |
+
+The decision is `flagged` or `acknowledged`. A trimmed note must contain 3 to 500 Unicode code points. The server accepts one bounded GraphQL read operation per request with no aliases or introspection. It limits JSON requests to 16 KiB. See the [schema](../src/server/api.ts) and [HTTP tests](../tests/server/app.test.ts).
+
+## Input contract
+
+The [offline importer](../scripts/reconcile.ts) accepts a UTF-8 JSON array of 1 to 1,000 synthetic tickets up to 1 MB. Every object contains exactly the following fields.
+
+| Field | Required value |
+| --- | --- |
+| `id` | Unique `T-YYMM-NNN` identifier matching the Riyadh closure month. |
+| `openedAt` and `closedAt` | Canonical UTC timestamps with milliseconds and a trailing `Z`. Closing cannot precede opening. Both UTC dates and the Riyadh closure month must fall in 2000 through 2099. |
+| `limitMinutes` | Integer from 1 to 1,440. |
+| `cancelled` | Boolean. |
+
+All tickets in one import must close in the same Riyadh month. Use the [July fixture](../examples/july.json) for the exact shape. The importer creates a new in-memory database without demo tickets. It rejects invalid input as a whole and writes only a complete JSON report to standard output. The app’s persistent store remains untouched.
+
+## Failure modes and limits
+
+- **Data ownership.** A second process opening the same PGlite files could lose a review. The local server holds a SQLite exclusive lock on `.sla-review.sqlite` inside the resolved data directory before opening PostgreSQL. SQLite stores no tickets. Keep that file in place while the app runs. Some Node versions print an experimental SQLite warning. The [ownership test](../tests/server/ownership.test.ts) checks a second process and a directory alias.
+- **Storage.** Local mode retains all review revisions and shows the newest 20. The [static build](../scripts/demo.ts) starts from a clean in-memory database, embeds only the synthetic results, and keeps the last 20 decisions per month in that browser’s IndexedDB. There is no shared backend on GitHub Pages. Storage failures leave ticket inspection and export available. Use fictional notes only.
+- **Trust.** The Node service binds to IPv4 loopback. It checks the host and browser origin. Local programs can still make requests. For a shared service, add authentication, authorization by organization, server-managed identities, a durable managed database, backups and access logs before accepting real records.
+- **Scale.** The built-in sample has at most 100 rows per month. The table filters and paginates them in the browser. For large feeds, use a paginated snapshot with a stable identifier, a period index and an export tied to that same snapshot.
+
+## Reproduce the static build
+
+After `npm ci` and `npm run build`, run `npm run build:demo`. Serve the contents of `dist/demo` from a static HTTP server. The browser tests exercise this build and the local API build separately. Bundled libraries and font notices ship in `assets/notices.txt`.

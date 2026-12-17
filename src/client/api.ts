@@ -1,0 +1,39 @@
+import type { Report, Review, Submission, Summary } from '../shared/contract';
+
+export const browserOnly: boolean = false;
+
+const summary =
+  'period total onTime late cancelled eligible targetPct reportedPct adjustedPct meetsTarget revision';
+const query = `query Investigation($period: String!) {
+  periods { ${summary} }
+  report(period: $period) {
+    summary { ${summary} }
+    tickets { id openedAt closedAt limitMinutes elapsedMinutes cancelled outcome }
+    reviews { revision decision note createdAt }
+  }
+}`;
+
+async function post(path: string, body: unknown) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw Object.assign(new Error('Request failed'), { status: response.status });
+  }
+  return response.json();
+}
+
+export async function loadReport(period: string): Promise<{ periods: Summary[]; report: Report }> {
+  const { errors, data } = await post('/graphql', { query, variables: { period } });
+  if (errors?.length || !data?.report || data.report.summary.period !== period) {
+    throw new Error('Report unavailable');
+  }
+  return data;
+}
+
+export async function saveReview(input: Submission): Promise<Review> {
+  return post('/api/reviews', input);
+}
