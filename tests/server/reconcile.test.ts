@@ -164,3 +164,18 @@ test('failed CLI input leaves stdout empty and never echoes unapproved values', 
   }
   assert.equal(existsSync(dbPath), false);
 });
+
+test('mixed precision stays ordered at midnight and rejects ambiguous input', async () => {
+  const closedAt = '2026-06-30T21:00:00.000001Z';
+  const exact = { ...ticket, openedAt: ticket.closedAt, closedAt };
+  const result = await reconcile([exact]);
+  assert.equal(result.tickets[0].closedAt, closedAt);
+  assert.equal(result.summary.period, '2026-07');
+  await assert.rejects(reconcile([{ ...ticket, openedAt: closedAt }]), /UTC timestamps/);
+  for (const fraction of ['000000', '0001', '00001', '0000001', '00x123']) {
+    await assert.rejects(
+      reconcile([{ ...ticket, closedAt: '2026-07-01T01:00:00.' + fraction + 'Z' }]),
+      /UTC timestamps/,
+    );
+  }
+});

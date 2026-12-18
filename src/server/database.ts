@@ -110,7 +110,15 @@ export async function openDatabase(dataDir?: string, { seed = true } = {}) {
   }
 }
 
-type TicketRow = Omit<Ticket, 'openedAt' | 'closedAt'> & { openedAt: number; closedAt: number };
+// A JavaScript Date drops the last three digits. Split the UTC epoch using
+// floor division so pre-1970 instants also get a positive submillisecond part.
+function ticketTime(epochMicros: string) {
+  const micros = BigInt(epochMicros);
+  const remainder = ((micros % 1000n) + 1000n) % 1000n;
+  const iso = new Date(Number((micros - remainder) / 1000n)).toISOString();
+  return remainder ? iso.slice(0, -1) + String(remainder).padStart(3, '0') + 'Z' : iso;
+}
+
 type ReviewRow = Omit<Review, 'createdAt'> & { createdAt: Date };
 
 function serializeReview(row: ReviewRow): Review {
@@ -136,11 +144,9 @@ const closedInMonth = `
   AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')`;
 
 async function monthlyTickets(tx: Transaction, period: string) {
-  // Historical offsets can include seconds or move an instant into BC locally.
-  // Return whole epoch milliseconds so JS never parses a session-local date.
-  const { rows } = await tx.query<TicketRow>(
-    `SELECT id, floor(extract(epoch FROM opened_at) * 1000)::float8 AS "openedAt",
-            floor(extract(epoch FROM closed_at) * 1000)::float8 AS "closedAt",
+  const { rows } = await tx.query<Ticket>(
+    `SELECT id, (extract(epoch FROM opened_at) * 1000000)::bigint::text AS "openedAt",
+            (extract(epoch FROM closed_at) * 1000000)::bigint::text AS "closedAt",
             limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
      FROM outcomes WHERE ${closedInMonth}
      ORDER BY closed_at, id`,
@@ -148,8 +154,8 @@ async function monthlyTickets(tx: Transaction, period: string) {
   );
   return rows.map((row) => ({
     ...row,
-    openedAt: new Date(row.openedAt).toISOString(),
-    closedAt: new Date(row.closedAt).toISOString(),
+    openedAt: ticketTime(row.openedAt),
+    closedAt: ticketTime(row.closedAt),
   }));
 }
 

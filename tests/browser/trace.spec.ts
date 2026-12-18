@@ -98,6 +98,37 @@ eachBuild((_mode, base) => {
     await expect(page.locator('[data-trace]')).toHaveCount(0);
   });
 
+  test('the source comparison shows a single microsecond in English and Arabic', async ({
+    page,
+  }) => {
+    const { tickets } = readSource(await readFile('examples/july.json'));
+    const id = 'T-2607-003';
+    const row = tickets.find((ticket) => ticket.id === id)!;
+    row.closedAt = '2026-07-03T10:30:00.000001Z';
+    const source = Buffer.from(JSON.stringify(tickets));
+    row.closedAt = '2026-07-03T10:30:00.000Z';
+    const evidence = Buffer.from(JSON.stringify(await reconcile(tickets)));
+    await page.locator('#choose-pair').click();
+    for (const ar of [false, true]) {
+      if (ar) await page.locator('#language').click();
+      for (const [name, buffer] of [
+        ['source', source],
+        ['evidence', evidence],
+      ] as const) {
+        await page
+          .locator('#' + name + '-file')
+          .setInputFiles({ name: name + '.json', mimeType: 'application/json', buffer });
+      }
+      const trace = await openTrace(page, id);
+      await expectInstant(trace.source, '2026-07-03T10:30:00.000001Z');
+      await expect(trace.source).toContainText('00:30:00.000001');
+      await expect(trace.source.locator('.trace-deadline')).toContainText('00:00:00.000001');
+      await expect(trace.evidence.locator('.trace-deadline')).toHaveText(deadline(ar));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('Back keeps the local files until the comparison closes', async ({ page }) => {
     // Rebuild the SQL export so both files are valid even though their outcomes differ.
     const original = 'examples/july.json';

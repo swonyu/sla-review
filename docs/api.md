@@ -78,7 +78,7 @@ curl -sS "$base/graphql" -H 'Content-Type: application/json' \
 | `periods` | Monthly summaries, newest first. April exists with zero eligible tickets. Its two percentages and target verdict are `null`. |
 | `quarters` | Newest quarter first, month IDs within each quarter oldest first. Q2 has 115 of 128 on time. At 89.8%, it needs one late closure resolved on time or two additional on-time closures. See [quarter rules](engineering.md#comparing-a-quarter) for nullable results. |
 | `report(period: String!)` | A summary, tickets and recent reviews. A string such as `"2026-13"` or an absent month such as `"2026-07"` returns HTTP 200 with `data.report` equal to `null`. July belongs to the separate [file exercise](evidence.md). |
-| `report.tickets` | Full month ordered by closing time, then ID. Times are UTC strings with milliseconds. `elapsedMinutes` may be fractional. Outcomes are `on_time`, `late` and `cancelled`. |
+| `report.tickets` | Full month ordered by closing time, then ID. UTC ticket times have three fractional digits, or six when the instant falls between milliseconds. `elapsedMinutes` may be fractional. Outcomes are `on_time`, `late` and `cancelled`. |
 | `report.reviews` | Newest 20 revisions, descending. Read the current revision from `summary.revision`, even when the list is shorter than that number. A selected `followUp` field is `null` for a review without an assignment. |
 
 ### Query validation
@@ -127,7 +127,7 @@ If the reply is lost or doesn’t match, the review may already be in the databa
 
 ### Submission fields
 
-Send exactly four required fields and optionally `followUp`. The [parser](../src/server/submission.ts) checks shape before the [transaction](../src/server/database.ts#L217-L255) checks the month, revision and open assignment.
+Send exactly four required fields and optionally `followUp`. The [parser](../src/server/submission.ts) checks shape before the [transaction](../src/server/database.ts#L223-L261) checks the month, revision and open assignment.
 
 | Field | Accepted input |
 | --- | --- |

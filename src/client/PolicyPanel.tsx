@@ -4,7 +4,7 @@ import type { Report } from '../shared/contract';
 import { evaluatePolicy, type Policy } from '../shared/policy';
 import { latinDigits, useCopy } from './locale';
 import { Panel } from './Panel';
-import { ruleFragment } from './policyLink';
+import { readPolicyLink, ruleFragment } from './policyLink';
 import { PolicyResult } from './PolicyResult';
 import './policy.css';
 
@@ -184,6 +184,7 @@ function ScenarioLink({ fragment }: { fragment: string }) {
       else setStatus('manual');
     }
   }
+  if (!readPolicyLink(fragment)) return null;
   return (
     <>
       <button className="secondary" type="button" id="policy-link" onClick={copy}>

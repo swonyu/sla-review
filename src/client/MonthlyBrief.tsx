@@ -1,14 +1,20 @@
+import { instantMicros, ticketTiming } from '../../scripts/audit.mjs';
 import type { Report, Ticket } from '../shared/contract';
 import { arabicTickets, useCopy } from './locale';
 import mark from './mark.svg';
 import './monthlyBrief.css';
 
 function overrun(ticket: Ticket) {
-  return Date.parse(ticket.closedAt) - Date.parse(ticket.openedAt) - ticket.limitMinutes * 60_000;
+  return -ticketTiming(
+    instantMicros(ticket.openedAt)!,
+    instantMicros(ticket.closedAt)!,
+    ticket.limitMinutes,
+    ticket.cancelled,
+  ).marginMs;
 }
 
 function SourceRows({ tickets, excluded }: { tickets: Ticket[]; excluded: boolean }) {
-  const { t, day, time, minutes } = useCopy();
+  const { t, day, time, minutes, elapsed } = useCopy();
   const rows = excluded
     ? tickets.filter((row) => row.cancelled).slice(0, 8)
     : tickets
@@ -46,7 +52,7 @@ function SourceRows({ tickets, excluded }: { tickets: Ticket[]; excluded: boolea
                   {day(row.closedAt)} <bdi dir="ltr">{time(row.closedAt)}</bdi>
                 </time>
               </td>
-              <td>{minutes(row.elapsedMinutes)}</td>
+              <td>{elapsed(row)}</td>
               <td>{minutes(row.limitMinutes)}</td>
               {!excluded && (
                 <td className="flagged">

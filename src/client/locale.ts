@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Decision, Outcome } from '../shared/contract';
+import { instantMicros } from '../../scripts/audit.mjs';
+import type { Decision, Outcome, Ticket } from '../shared/contract';
 
 export type Language = 'en' | 'ar';
 export const LanguageContext = createContext<Language>('en');
@@ -59,7 +60,23 @@ export function useCopy() {
     cancelled: t('Cancelled', 'ملغاة'),
   };
   const minutes = (n: number) => t(`${n} min`, `${n} د`);
+  // Keep the short minute label on whole minutes. Otherwise show a clock
+  // duration computed from the source, never the rounded GraphQL Float.
+  const elapsed = (ticket: Ticket, compact = false) => {
+    const us = instantMicros(ticket.closedAt)! - instantMicros(ticket.openedAt)!;
+    if (us % 60_000_000n === 0n) {
+      const whole = Number(us / 60_000_000n);
+      return compact ? String(whole) : minutes(whole);
+    }
+    const seconds = us / 1_000_000n;
+    const pad = (n: bigint) => String(n).padStart(2, '0');
+    const fraction = String(us % 1_000_000n)
+      .padStart(6, '0')
+      .replace(/0+$/, '');
+    const clock = [seconds / 3600n, (seconds / 60n) % 60n, seconds % 60n].map(pad).join(':');
+    return fraction ? clock + '.' + fraction : clock;
+  };
   const decision = (value: Decision) =>
     value === 'flagged' ? t('Flagged', 'تحتاج إلى متابعة') : t('Acknowledged', 'تمت المراجعة');
-  return { t, ar, month, day, dayUtc, dateWithYear, time, outcomes, minutes, decision };
+  return { t, ar, month, day, dayUtc, dateWithYear, time, outcomes, minutes, elapsed, decision };
 }

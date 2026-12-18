@@ -1,6 +1,6 @@
 # Saving a review
 
-A save needs the latest revision and at least one eligible ticket. At `b1c26a9`, the service queried the monthly summaries to check the request and again to guard the insert. The [current transaction](../src/server/database.ts#L208-L255) checks for a non-cancelled ticket in the same Riyadh month as the report. If none qualifies, a second existence check distinguishes a month of cancellations from a missing month.
+A save needs the latest revision and at least one eligible ticket. At `b1c26a9`, the service queried the monthly summaries to check the request and again to guard the insert. The [current transaction](../src/server/database.ts#L214-L261) checks for a non-cancelled ticket in the same Riyadh month as the report. If none qualifies, a second existence check distinguishes a month of cancellations from a missing month.
 
 The insert rechecks the revision and eligibility. A [competing save](../tests/server/app.test.ts) for the same revision gets HTTP 409. If the assignment fails, [the whole transaction rolls back](../tests/server/followUp.test.ts) and the reviewer can retry that revision.
 

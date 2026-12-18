@@ -91,7 +91,7 @@ This single-ticket file is valid on its own.
 ```
 
 - `id` uses `T-YYMM-NNN`. The year and month match the closure in Riyadh. The suffix is three digits.
-- `openedAt` and `closedAt` are UTC timestamps with three millisecond digits and a trailing `Z`. Both UTC years and the Riyadh closure year must fall in 2000 through 2099. Closing can equal opening or come later.
+- `openedAt` and `closedAt` are UTC timestamps with a trailing `Z`. Use three fractional digits, or six if a timestamp falls between milliseconds. Write `.123Z` for an exact millisecond and `.123001Z` for one microsecond later. The reader rejects `.123000Z` to keep one spelling per instant. Older readers that require three digits will reject the finer timestamps. Both UTC years and the Riyadh closure year must fall in 2000 through 2099. Closing can equal opening or come later.
 - `limitMinutes` is a whole number from 1 through 1,440. `cancelled` is a JSON boolean. Cancellation takes priority over the time limit.
 
 ### Evidence object

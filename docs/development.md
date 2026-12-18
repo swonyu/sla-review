@@ -54,7 +54,7 @@ There is no sync between Pages and the service. Use fictional notes only. Local 
 
 The [client](../src/client/reportValidation.ts) checks the selected month against the menu, quarter totals and scenarios. It checks ticket IDs for duplicates, closure order, Riyadh month, elapsed time and outcomes. The selected summary must agree with its tickets and review history. An inconsistent reply leaves the report unavailable. Choose **Try again** to repeat the read. During review recovery, **Load latest review** keeps your draft open if the read fails.
 
-The service returns timestamps to the millisecond. A finer SQL duration may differ by less than one millisecond, provided the displayed timestamps still support the outcome. These checks cannot detect a source omission when all returned rows and totals agree. [Compare the export with the source](evidence.md#find-the-missing-ticket) to check membership.
+A ticket that took 60 minutes and one microsecond missed a 60-minute deadline. [Replay the case](../tests/server/report-integrity.test.ts) to see the API, policy simulator and independent export check agree. They compare whole microseconds. The server sends a fractional minute value for display, and the client rejects it if it disagrees with the timestamps beyond floating-point precision. These checks cannot detect a source omission when all returned rows and totals agree. [Compare the export with the source](evidence.md#find-the-missing-ticket) to check membership.
 
 ### Recover a draft after a conflict
 

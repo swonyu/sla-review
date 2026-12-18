@@ -159,7 +159,7 @@ interface MatrixProps {
 }
 
 function Matrix({ tickets, counts, matches, open, select }: MatrixProps) {
-  const { ar, t, minutes, outcomes: labels } = useCopy();
+  const { ar, t, elapsed, outcomes: labels } = useCopy();
   const [cursor, setCursor] = useState(0);
   const [preview, setPreview] = useState<Ticket>();
   const matrix = useRef<HTMLDivElement>(null);
@@ -198,7 +198,7 @@ function Matrix({ tickets, counts, matches, open, select }: MatrixProps) {
             <bdi>{preview.id}</bdi>
             <span>
               {' '}
-              · {minutes(preview.elapsedMinutes)} · {labels[preview.outcome]}
+              · {elapsed(preview)} · {labels[preview.outcome]}
             </span>
           </span>
         ) : (
@@ -228,7 +228,7 @@ function Matrix({ tickets, counts, matches, open, select }: MatrixProps) {
             key={ticket.id}
             data-ticket={ticket.id}
             className={ticket.outcome}
-            aria-label={`${ticket.id}, ${labels[ticket.outcome]}, ${minutes(ticket.elapsedMinutes)}`}
+            aria-label={`${ticket.id}, ${labels[ticket.outcome]}, ${elapsed(ticket)}`}
             aria-haspopup="dialog"
             tabIndex={cursor === index ? 0 : -1}
             data-dimmed={!matches.has(ticket.id)}

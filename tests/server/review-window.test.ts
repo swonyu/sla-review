@@ -90,8 +90,8 @@ test('a year 0001 report retains UTC instants and the saved review in a non-UTC 
             tickets: [
               {
                 id: 'first',
-                openedAt: '0001-01-01T04:00:00.123Z',
-                closedAt: '0001-01-01T05:00:00.123Z',
+                openedAt: '0001-01-01T04:00:00.123456Z',
+                closedAt: '0001-01-01T05:00:00.123456Z',
                 outcome: 'on_time',
               },
             ],

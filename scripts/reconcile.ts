@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { evidenceFor } from '../src/client/evidence.js';
 import { openDatabase, queries } from '../src/server/database.js';
 import { isRecord } from '../src/server/submission.js';
-import { hasUnambiguousFields } from './audit.mjs';
+import { hasUnambiguousFields, instantMicros } from './audit.mjs';
 
 class InputError extends Error {}
 
@@ -30,10 +30,8 @@ function readSource(path: string) {
 }
 
 // Ticket IDs encode a two-digit year. Only the 2000 to 2099 century is accepted.
-function isInstant(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length !== 24 || !value.startsWith('20')) return false;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) && new Date(ms).toISOString() === value;
+function sourceTime(value: unknown) {
+  return typeof value === 'string' && value.startsWith('20') ? instantMicros(value) : null;
 }
 
 function validate(source: unknown) {
@@ -53,9 +51,11 @@ function validate(source: unknown) {
       throw new InputError(`${label} needs a unique T-YYMM-NNN identifier.`);
     }
     ids.add(id);
-    if (!isInstant(openedAt) || !isInstant(closedAt) || closedAt < openedAt) {
+    const opened = sourceTime(openedAt);
+    const closed = sourceTime(closedAt);
+    if (opened === null || closed === null || closed < opened) {
       throw new InputError(
-        `${label} needs ordered UTC timestamps with milliseconds in years 2000 to 2099.`,
+        `${label} needs ordered UTC timestamps with three or six fractional digits in years 2000 to 2099.`,
       );
     }
     if (

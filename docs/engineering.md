@@ -34,7 +34,7 @@ For a target `t`, eligible count `n` and on-time count `s`, the shortfall in hun
 
 The [simulator](../src/shared/policy.ts) reads the full report already in memory. Filtering the log never changes its inputs. Set a whole target from 1 to 100 percent, a common limit from 1 to 1,440 minutes or the original ticket limits, and the treatment of cancellations. A counted cancellation is a miss and never becomes a late ticket that could be rescued by a longer deadline.
 
-For a target `t` and eligible count `n`, the required number of on-time closures is `ceil(t × n / 100)`. Compare counts before rounding. With no eligible tickets the result has no target decision. With a shortfall, sort late tickets by the elapsed milliseconds beyond their deadlines, breaking ties by ticket ID. Show only enough misses to close the gap, or every actionable miss if there are too few.
+For a target `t` and eligible count `n`, the required number of on-time closures is `ceil(t × n / 100)`. Compare counts before rounding. With no eligible tickets the result has no target decision. With a shortfall, sort late tickets by the time past their deadlines, down to the microsecond, breaking ties by ticket ID. Show only enough misses to close the gap, or every actionable miss if there are too few.
 
 To find the shortest common limit, sort non-cancelled tickets by duration. Take the duration of the last ticket needed to meet the target and round up to a whole minute, with a minimum of one. In [May](https://swonyu.github.io/sla-review/#policy/2026-05), the 33rd fastest closure took 71 minutes. At 70 minutes only 32 qualify. If too many tickets are cancelled or the duration exceeds the supported 24 hours, the tool cannot suggest a valid limit. A simulated pass is a change in measurement. It provides no evidence of faster resolution.
 
@@ -49,8 +49,8 @@ The [report](../src/client/main.tsx) and [file checker](../src/client/verify.tsx
 | Why did a displayed 90.0% miss? | [PostgreSQL aggregation](../src/server/database.ts) | [Rounding boundary](../tests/server/threshold.test.ts) |
 | How do 70 and 71 minutes differ? | [Policy calculation](../src/shared/policy.ts) | [Thresholds](../tests/server/policy.test.ts) · [Replay and export](../tests/browser/policy.spec.ts) |
 | Could two different files produce the same rate? | [Match by ticket ID](../scripts/compare.mjs) | [Swapped IDs](../tests/evidence/compare.test.mjs) · [Browser comparison](../tests/browser/source.spec.ts) |
-| What if two reviewers save at once? | [Revision check](../src/server/database.ts#L208-L246) | [Competing requests](../tests/server/app.test.ts#L109-L130) |
-| What if saving the assignment fails? | [Review and assignment transaction](../src/server/database.ts#L223-L255) | [Rollback and retry](../tests/server/followUp.test.ts#L19-L39) |
+| What if two reviewers save at once? | [Revision check](../src/server/database.ts#L214-L252) | [Competing requests](../tests/server/app.test.ts#L109-L130) |
+| What if saving the assignment fails? | [Review and assignment transaction](../src/server/database.ts#L229-L261) | [Rollback and retry](../tests/server/followUp.test.ts#L19-L39) |
 | What if a second server opens the same data? | [Directory lock](../src/server/app.ts#L89-L124) | [Process and alias test](../tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](../scripts/audit.mjs) | [Altered exports](../tests/evidence/audit.test.mjs) · [Offline check](../tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](../src/demo/browser.ts) | [Browser journeys](../tests/browser/review.spec.ts) |
@@ -61,14 +61,14 @@ The [report](../src/client/main.tsx) and [file checker](../src/client/verify.tsx
 
 1. The [React client](../src/client/api.ts) requests the period list, quarters, summary, source records and recent reviews together. A GraphQL query executes in a single database transaction.
 2. [PGlite](https://pglite.dev/) runs PostgreSQL in the Node process. The sample seeds only missing ticket IDs. Reopening the database keeps existing decisions.
-3. [Review submission](../src/server/database.ts#L208-L255) checks the expected revision and looks for an eligible ticket. The insert rechecks both conditions. A unique key on `(period, revision)` allows only one of two [competing saves](../tests/server/app.test.ts#L109-L130) to succeed. The other gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
+3. [Review submission](../src/server/database.ts#L214-L261) checks the expected revision and looks for an eligible ticket. The insert rechecks both conditions. A unique key on `(period, revision)` allows only one of two [competing saves](../tests/server/app.test.ts#L109-L130) to succeed. The other gets HTTP 409. The reviewer can reload the history and choose again without retyping the note or assignment.
 4. The [export](../src/client/evidence.ts) includes the complete period even when a table filter is active. It explicitly selects permitted fields. The [verifier](../scripts/audit.mjs) computes outcomes from raw timestamps, limits and cancellation flags without loading the SQL views or the dashboard.
 
 A review records a decision. It never changes a ticket or a historical percentage. [Recover a draft](development.md#recover-a-draft-after-a-conflict) to see how the UI handles a stale revision.
 
 ### One aggregate read per report
 
-The [reader](../src/server/database.ts#L156-L206) shares one aggregate query across the period list, quarters and report summary. For an existing month, GraphQL [loads tickets and reviews only when requested](../tests/server/report-fields.test.ts). A summary alone takes one SQL query, a summary with reviews takes two, and the full report with tickets and reviews takes three.
+The [reader](../src/server/database.ts#L162-L212) shares one aggregate query across the period list, quarters and report summary. For an existing month, GraphQL [loads tickets and reviews only when requested](../tests/server/report-fields.test.ts). A summary alone takes one SQL query, a summary with reviews takes two, and the full report with tickets and reviews takes three.
 
 The [internal view](../src/server/quarters.ts) returns each quarter with its month rows. The original `quarters` view keeps its column list so an older version can reopen the same data. PostgreSQL cannot remove an extra view column with `CREATE OR REPLACE VIEW`. The [regression tests](../tests/server/aggregate-read.test.ts) check the column contract and verify a fresh revision after a write. Create a new reader after a write if a future transaction mixes reads and writes.
 
@@ -78,7 +78,7 @@ One transaction can still see two revisions when the database has separate write
 
 ### Which months accept a review?
 
-The report and the save use the same [month boundaries](../src/server/database.ts#L133-L154). A ticket closed at midnight on July 1 in Riyadh counts in July. One closed at midnight on August 1 counts in August. PostgreSQL returns the opening and closing times as whole milliseconds since the Unix epoch. This preserves [historical UTC timestamps](../tests/server/review-window.test.ts) even when the database session uses a different time zone.
+The report and the save use the same [month boundaries](../src/server/database.ts#L141-L160). A ticket closed at midnight on July 1 in Riyadh counts in July. One closed at midnight on August 1 counts in August. The [ticket reader](../src/server/database.ts) retrieves the opening and closing times as decimal strings of whole microseconds since the Unix epoch. It converts only the whole milliseconds to a JavaScript date and appends the remaining digits when needed. This preserves [historical UTC timestamps](../tests/server/review-window.test.ts) even when the database session uses a different time zone.
 
 The eligibility check can stop at the first non-cancelled ticket. If it finds none, a second check distinguishes a month with no tickets (404) from one with only cancellations (422 for a current revision). For an existing month, a stale revision takes precedence (409). The [save benchmark](review-writes.md) times successful saves and the 404 and 422 responses. Separate tests cover [revision conflicts](../tests/server/app.test.ts#L109-L130) and [rollback after an assignment fails](../tests/server/followUp.test.ts#L19-L39).
 
@@ -118,7 +118,7 @@ The [shorter export](../examples/july-missing-midnight.json) comes from running 
 
 ## Independent replay
 
-The [July export](../examples/july-report.json) is generated from the [July input](../examples/july.json) by the same SQL path as a local import. A [regression test](../tests/server/reconcile.test.ts) compares the entire output. The [browser checker](https://swonyu.github.io/sla-review/verify.html) and the [command-line checker](../scripts/verify.mjs) run the same dependency-free calculation against this file. The calculation derives the Riyadh reporting month from each closing timestamp, compares exact millisecond durations, rounds positive rational numbers half up to one decimal place and tests the target before rounding.
+The [July export](../examples/july-report.json) is generated from the [July input](../examples/july.json) by the same SQL path as a local import. A [regression test](../tests/server/reconcile.test.ts) compares the entire output. The [browser checker](https://swonyu.github.io/sla-review/verify.html) and the [command-line checker](../scripts/verify.mjs) run the same dependency-free calculation against this file. The calculation derives the Riyadh reporting month from each closing timestamp, compares durations in whole microseconds, rounds positive rational numbers half up to one decimal place and tests the target before rounding.
 
 Both file readers require valid UTF-8 and reject repeated field names. The [syntax check](../scripts/audit.mjs) counts fields outside JSON strings after schema validation. It checks source digits too. Otherwise `JSON.parse` could silently turn `60.000000000000001` into an integer. This check relies on these schemas having only whole numbers and rates to tenths. For files use `verifyBytes`. The object API cannot recover a duplicate name or discarded precision after a caller has parsed the JSON.
 

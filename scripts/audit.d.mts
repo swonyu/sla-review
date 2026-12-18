@@ -26,9 +26,10 @@ export class EvidenceError extends Error {
 
 export function percent(n: number, d: number): number;
 export function periodOf(ms: number): string;
+export function instantMicros(value: unknown): bigint | null;
 export function ticketTiming(
-  openedMs: number,
-  closedMs: number,
+  openedUs: bigint,
+  closedUs: bigint,
   limitMinutes: number,
   cancelled: boolean,
 ): { elapsedMs: number; marginMs: number; outcome: Outcome };

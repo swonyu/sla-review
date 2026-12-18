@@ -1,4 +1,4 @@
-import { percent, periodOf, ticketTiming } from '../../scripts/audit.mjs';
+import { instantMicros, percent, periodOf, ticketTiming } from '../../scripts/audit.mjs';
 import type { Quarter, Report, Summary } from '../shared/contract';
 import { isCalendarDay } from '../shared/followUp';
 
@@ -30,7 +30,7 @@ function validMonth(row: Summary) {
 function validTickets({ summary, tickets }: Report) {
   if (!Array.isArray(tickets) || tickets.length !== summary.total) return false;
   const ids = new Set<string>();
-  let lastClose = -Infinity;
+  let lastClose: bigint | undefined;
   let onTime = 0;
   let cancelled = 0;
   for (const ticket of tickets) {
@@ -38,8 +38,6 @@ function validTickets({ summary, tickets }: Report) {
       typeof ticket?.id !== 'string' ||
       !ticket.id.trim() ||
       ids.has(ticket.id) ||
-      !isTimestamp(ticket.openedAt) ||
-      !isTimestamp(ticket.closedAt) ||
       !count(ticket.limitMinutes) ||
       ticket.limitMinutes === 0 ||
       !Number.isFinite(ticket.elapsedMinutes) ||
@@ -48,18 +46,23 @@ function validTickets({ summary, tickets }: Report) {
     )
       return false;
     ids.add(ticket.id);
-    const opened = Date.parse(ticket.openedAt);
-    const closed = Date.parse(ticket.closedAt);
-    if (closed < opened || closed < lastClose || periodOf(closed) !== summary.period) return false;
+    const opened = instantMicros(ticket.openedAt);
+    const closed = instantMicros(ticket.closedAt);
+    if (
+      opened === null ||
+      closed === null ||
+      closed < opened ||
+      (lastClose !== undefined && closed < lastClose) ||
+      periodOf(Number(closed / 1000n) - (closed % 1000n < 0n ? 1 : 0)) !== summary.period
+    )
+      return false;
     lastClose = closed;
     const timing = ticketTiming(opened, closed, ticket.limitMinutes, ticket.cancelled);
-    // SQL retains microseconds. The two timestamps are each floored to milliseconds.
-    const deltaMicros = Math.round((ticket.elapsedMinutes * 60_000 - timing.elapsedMs) * 1000);
+    // GraphQL Float is an approximation. Only the exact timestamps decide lateness.
+    const expected = Number(closed - opened) / 60_000_000;
     if (
-      Math.abs(deltaMicros) >= 1000 ||
       timing.outcome !== ticket.outcome ||
-      (!ticket.cancelled &&
-        ticket.elapsedMinutes > ticket.limitMinutes !== (ticket.outcome === 'late'))
+      Math.abs(expected - ticket.elapsedMinutes) > Number.EPSILON * Math.max(1, expected) * 2
     )
       return false;
     if (ticket.cancelled) cancelled++;

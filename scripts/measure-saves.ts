@@ -45,9 +45,8 @@ async function measure(
     assert.equal(result.status, status, period);
     if (status === 201) {
       assert('createdAt' in result.body && Number.isFinite(Date.parse(result.body.createdAt)));
-      const { createdAt, ...saved } = result.body;
       const expected = { revision: i + 1, ...review };
-      assert.deepEqual(saved, expected);
+      assert.deepEqual(result.body, { ...expected, createdAt: result.body.createdAt });
       reviews.unshift(expected);
     }
     responses.push(result);

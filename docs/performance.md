@@ -4,7 +4,7 @@ The June report still contains 100 tickets when the archive grows from three mon
 
 The [previous implementation](https://github.com/swonyu/sla-review/blob/c09f87a7532c5001efce62d26e305cad0063438e/src/server/database.ts) computed the monthly counts separately for the month list, quarter totals and selected month. It formatted every closing instant to find June’s tickets.
 
-The [current reader](../src/server/database.ts#L133-L206) shares the pending aggregate query across fields in one read transaction. A subsequent request gets a fresh reader, so a new review is visible immediately. PostgreSQL groups by local month before formatting the label. The detail query can use the closing-time index from midnight in Riyadh up to, but excluding, the next month.
+The [current reader](../src/server/database.ts#L141-L212) shares the pending aggregate query across fields in one read transaction. A subsequent request gets a fresh reader, so a new review is visible immediately. PostgreSQL groups by local month before formatting the label. The detail query can use the closing-time index from midnight in Riyadh up to, but excluding, the next month.
 
 ## Check the evidence
 

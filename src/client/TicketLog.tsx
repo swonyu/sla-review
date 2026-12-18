@@ -1,3 +1,4 @@
+import { instantMicros } from '../../scripts/audit.mjs';
 import { useState } from 'react';
 import {
   ArrowDown,
@@ -40,7 +41,7 @@ export function TicketLog({
   open,
   scale,
 }: Props) {
-  const { t, day, time, minutes, outcomes } = useCopy();
+  const { t, day, time, minutes, elapsed, outcomes } = useCopy();
   const [order, setOrder] = useState<{ field: Sort; descending: boolean }>({
     field: 'closedAt',
     descending: false,
@@ -50,7 +51,7 @@ export function TicketLog({
     const diff =
       order.field === 'elapsedMinutes'
         ? a.elapsedMinutes - b.elapsedMinutes
-        : a.closedAt.localeCompare(b.closedAt);
+        : Number(instantMicros(a.closedAt)! - instantMicros(b.closedAt)!);
     return order.descending ? -diff : diff;
   });
   const offset = page * pageSize;
@@ -174,7 +175,7 @@ export function TicketLog({
                   <td>
                     <div className="elapsed">
                       <span>
-                        {row.elapsedMinutes}{' '}
+                        {elapsed(row, true)}{' '}
                         <span className="muted">/ {minutes(row.limitMinutes)}</span>
                       </span>
                       <span className="meter" aria-hidden="true">

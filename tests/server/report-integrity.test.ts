@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { verify } from '../../scripts/audit.mjs';
+import { evidenceFor } from '../../src/client/evidence.js';
+import { evaluatePolicy } from '../../src/shared/policy.js';
 import { loadReport } from '../../src/client/api.js';
 import { queryReports } from '../../src/server/api.js';
 import { openDatabase } from '../../src/server/database.js';
@@ -119,9 +122,45 @@ test('the client accepts partial, mixed-target, ineligible and 100% SQL quarters
     ],
   );
   assert.equal((await loadReport('2025-09')).report.tickets[0].outcome, 'late');
+});
 
-  // This SQL outcome cannot be reproduced from the millisecond timestamps.
-  await db.exec(`INSERT INTO tickets VALUES
-    ('precision', '2024-05-01 00:00:00.123456Z', '2024-05-01 01:00:00.123457Z', 60, false)`);
+test('one extra microsecond survives SQL, GraphQL, the policy simulator and a fresh export', async (t) => {
+  const db = await openDatabase(undefined, { seed: false });
+  t.after(() => db.close());
+  await db.exec(`
+    INSERT INTO tickets VALUES
+      ('T-2405-002', '2024-05-01 00:00:00.123456Z', '2024-05-01 01:00:00.123457Z', 60, false),
+      ('T-2405-001', '2024-05-01 00:00:00.123456Z', '2024-05-01 01:00:00.123456Z', 60, false)`);
+  let change = (_data: Investigation) => {};
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) => {
+    const { body, status } = await queryReports(db, JSON.parse(String(init.body)));
+    change((body as { data: Investigation }).data);
+    return Response.json(body, { status });
+  });
+
+  const { report } = await loadReport('2024-05');
+  const [first, second] = report.tickets;
+  assert.equal(first.outcome, 'on_time');
+  assert.equal(second.outcome, 'late');
+  assert.equal(second.closedAt, '2024-05-01T01:00:00.123457Z');
+  const policy = { targetPct: 90, limitMinutes: null, countCancelled: false };
+  const simulation = evaluatePolicy(report.tickets, policy);
+  assert.equal(simulation.minimumLimitMinutes, 61);
+  assert.equal(simulation.nearest[0].overrunMs, 0.001);
+  assert.deepEqual(simulation.changes, []);
+  assert.equal(verify(evidenceFor(report)).onTime, 1);
+
+  // A truncated response must still fail closed, as must a submillisecond reorder.
+  change = ({ report }) => {
+    report.tickets[1].closedAt = '2024-05-01T01:00:00.123Z';
+  };
+  await assert.rejects(loadReport('2024-05'), /Report unavailable/);
+  change = ({ report }) => {
+    report.tickets.reverse();
+  };
+  await assert.rejects(loadReport('2024-05'), /Report unavailable/);
+  change = ({ report }) => {
+    report.tickets[1].elapsedMinutes = 60;
+  };
   await assert.rejects(loadReport('2024-05'), /Report unavailable/);
 });

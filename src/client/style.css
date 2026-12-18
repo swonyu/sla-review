@@ -595,12 +595,17 @@ dialog::backdrop {
   padding: 16px 20px;
 }
 .duration {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   margin-block: 22px 26px;
 }
 .duration span,
 .review-result span {
   flex: 1;
   font-size: 0.875rem;
+}
+.duration > span {
+  flex: 1 1 max-content;
 }
 .duration strong,
 .review-result bdi {

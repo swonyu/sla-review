@@ -39,7 +39,7 @@ SHA-256  59a58766a5508295e0ff32a56ddefc9791d82738b287b132a0095f8e79528725
 
 ## Where the checks stop
 
-- The fixture requires a BSON date for the closing instant. An existing collection with missing dates or strings could silently omit rows from a date query. Validate the source before reusing this query.
+- The fixture requires a BSON date for the closing instant. BSON dates store milliseconds. This reader cannot recover finer timestamps once they have been written as BSON dates. An existing collection with missing dates or strings could silently omit rows from a date query. Validate the source before reusing this query.
 - The reader requests only the ticket ID, two dates, allowed minutes and status. It rejects malformed or repeated results, an empty selection and more than 1,000 matches. The 1,001st result stops the import before SQL runs. [Unit tests](test/reader.test.ts) and [live boundary checks](test/live.integration.ts) exercise these paths.
 - The [temporary server](src/temporary.ts) binds to loopback on an assigned port, with no authentication. Use the bundled synthetic data on a trusted machine. The child shuts down and the temporary directory is removed on normal exit or a handled interrupt. A force quit can leave sample files.
 - This is a one-way replay in a fresh database. The main app still uses embedded PostgreSQL. It never connects to MongoDB or stores imported records during this exercise.

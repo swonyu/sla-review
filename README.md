@@ -70,6 +70,12 @@ node scripts/verify.mjs examples/july-report.json
 
 The [verifier](scripts/verify.mjs) recalculates outcomes and totals. Both July exports pass this check. Only one matches the supplied source. [Follow the missing record](docs/evidence.md#find-the-missing-ticket)
 
+### Would one microsecond change the decision?
+
+Two tickets opened together. One closed exactly an hour later. The second took one extra microsecond. A JavaScript date makes them look identical. The [database reader](src/server/database.ts) preserves that final digit, and the [independent checker](scripts/audit.mjs) calculates the deadline from the two timestamps. The second ticket needs a 61-minute limit to pass a whole-minute policy.
+
+After installing dependencies, run `node --import tsx --test tests/server/report-integrity.test.ts`. The [test](tests/server/report-integrity.test.ts) also drops the last three digits, reverses the order and changes the reported duration in separate replies. The client rejects all three.
+
 ## Run the full app
 
 Use Node.js 22.24.0 or 26.15.1 with npm. Start in the repository root.

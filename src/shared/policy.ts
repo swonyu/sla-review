@@ -1,3 +1,4 @@
+import { instantMicros, ticketTiming } from '../../scripts/audit.mjs';
 import type { Ticket } from './contract.js';
 
 export interface Policy {
@@ -55,21 +56,23 @@ export function evaluatePolicy(tickets: readonly Ticket[], policy: Policy): Impa
   const late: Impact['nearest'] = [];
 
   for (const ticket of tickets) {
-    const elapsedMs = Date.parse(ticket.closedAt) - Date.parse(ticket.openedAt);
+    const opened = instantMicros(ticket.openedAt);
+    const closed = instantMicros(ticket.closedAt);
     if (
-      !Number.isSafeInteger(elapsedMs) ||
-      elapsedMs < 0 ||
+      opened === null ||
+      closed === null ||
+      closed < opened ||
       typeof ticket.cancelled !== 'boolean'
     ) {
       throw new RangeError('Invalid ticket duration or cancellation flag');
     }
     if (ticket.cancelled && !policy.countCancelled) continue;
     eligible += 1;
-    if (!ticket.cancelled) durationsMs.push(elapsedMs);
-
     const limitMinutes = policy.limitMinutes ?? ticket.limitMinutes;
-    const overrunMs = elapsedMs - limitMinutes * 60_000;
-    const outcome = ticket.cancelled ? 'counted_cancelled' : overrunMs > 0 ? 'late' : 'on_time';
+    const timing = ticketTiming(opened, closed, limitMinutes, ticket.cancelled);
+    if (!ticket.cancelled) durationsMs.push(timing.elapsedMs);
+    const overrunMs = -timing.marginMs;
+    const outcome = timing.outcome === 'cancelled' ? 'counted_cancelled' : timing.outcome;
     if (outcome === 'on_time') onTime += 1;
     if (outcome === 'late') late.push({ ticket, overrunMs, limitMinutes });
     if (outcome !== ticket.outcome) changes.push({ ticket, outcome, limitMinutes });

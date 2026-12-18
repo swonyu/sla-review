@@ -11,9 +11,9 @@ interface Props {
 }
 
 export function TicketPanel({ rows, index, select, close }: Props) {
-  const { t, day, time, outcomes, minutes } = useCopy();
+  const { t, day, time, outcomes, minutes, elapsed } = useCopy();
   const ticket = rows[index];
-  const { limitMinutes, elapsedMinutes, outcome, openedAt, closedAt } = ticket;
+  const { limitMinutes, outcome, openedAt, closedAt } = ticket;
   const reason = {
     on_time: t(
       'Closed within the limit. Counts toward both the on-time total and the eligible total.',
@@ -41,7 +41,7 @@ export function TicketPanel({ rows, index, select, close }: Props) {
           <div className="duration">
             <span>
               {t('Elapsed', 'المدة')}
-              <strong>{minutes(elapsedMinutes)}</strong>
+              <strong>{elapsed(ticket)}</strong>
             </span>
             <span>
               {t('Time limit', 'المهلة')}

@@ -217,7 +217,7 @@ function RuleTicket({
   limit: number;
   children: ReactNode;
 }) {
-  const { t, minutes } = useCopy();
+  const { t, minutes, elapsed } = useCopy();
   return (
     <details data-rule-ticket={ticket.id}>
       <summary>
@@ -257,7 +257,7 @@ function RuleTicket({
           <>
             <div>
               <dt>{t('Elapsed', 'المدة')}</dt>
-              <dd>{minutes(ticket.elapsedMinutes)}</dd>
+              <dd>{elapsed(ticket)}</dd>
             </div>
             <div>
               <dt>{t('Original limit', 'المهلة الأصلية')}</dt>

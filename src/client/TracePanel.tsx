@@ -6,10 +6,10 @@ import './trace.css';
 // Hours keep accumulating past midnight. A date formatter would wrap them at 24.
 function duration(ms: number) {
   const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
-  const seconds = ms / 1000;
-  return `${pad(seconds / 3600)}:${pad((seconds / 60) % 60)}:${pad(seconds % 60)}.${String(
-    ms % 1000,
-  ).padStart(3, '0')}`;
+  const us = Math.round(ms * 1000);
+  const seconds = Math.floor(us / 1_000_000);
+  const fraction = String(us % 1_000_000).padStart(6, '0');
+  return `${pad(seconds / 3600)}:${pad((seconds / 60) % 60)}:${pad(seconds % 60)}.${us % 1000 ? fraction : fraction.slice(0, 3)}`;
 }
 
 function Deadline({ row }: { row: DetailRow }) {
@@ -100,7 +100,7 @@ function RecordSide({
                   {dateWithYear(instant)} ·{' '}
                   <bdi dir="ltr">
                     {time(instant)}
-                    {instant.slice(16, 23)}
+                    {instant.slice(16, -1)}
                   </bdi>{' '}
                   {t('Riyadh', 'الرياض')}
                 </time>

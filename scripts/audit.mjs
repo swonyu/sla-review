@@ -23,7 +23,7 @@ const messages = {
   count: 'Expected 1 to 1000 tickets',
   ticket: 'Check the ticket fields, ID and cancellation flag',
   duplicate: 'Duplicate ticket ID',
-  time: 'Expected ordered UTC timestamps with milliseconds in years 2000 to 2099',
+  time: 'Expected ordered UTC timestamps with three or six fractional digits in years 2000 to 2099',
   limit: 'Expected a whole-minute limit from 1 to 1440',
   outcome: 'Incorrect ticket outcome',
   summary: 'Summary fields, totals or target status disagree with the supplied records',
@@ -61,15 +61,22 @@ function matches(value, expected) {
   return hasFields(value, keys) && keys.every((key) => Object.is(value[key], expected[key]));
 }
 
+// Require a single spelling for each UTC instant so byte comparisons remain
+// meaningful. Keep Date's three digits unless the source needs six.
+export function instantMicros(value) {
+  if (typeof value !== 'string') return null;
+  const extra = /\.\d{3}(\d{3})Z$/.exec(value);
+  if (extra?.[1] === '000') return null;
+  const iso = extra ? value.slice(0, -4) + 'Z' : value;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== iso) return null;
+  return BigInt(ms) * 1000n + BigInt(extra?.[1] ?? 0);
+}
+
 function instant(value, id) {
-  if (typeof value !== 'string' || value.length !== 24 || !value.startsWith('20')) {
-    throw new EvidenceError('time', id);
-  }
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== value) {
-    throw new EvidenceError('time', id);
-  }
-  return ms;
+  const micros = instantMicros(value);
+  if (micros === null || !value.startsWith('20')) throw new EvidenceError('time', id);
+  return micros;
 }
 
 export function periodOf(ms) {
@@ -85,11 +92,11 @@ export function percent(n, d) {
 }
 
 // Share the exact deadline calculation between validation and the detail view.
-export function ticketTiming(openedMs, closedMs, limitMinutes, cancelled) {
-  const elapsedMs = closedMs - openedMs;
-  const marginMs = limitMinutes * 60_000 - elapsedMs;
-  const outcome = cancelled ? 'cancelled' : marginMs >= 0 ? 'on_time' : 'late';
-  return { elapsedMs, marginMs, outcome };
+export function ticketTiming(openedUs, closedUs, limitMinutes, cancelled) {
+  const elapsed = closedUs - openedUs;
+  const margin = BigInt(limitMinutes) * 60_000_000n - elapsed;
+  const outcome = cancelled ? 'cancelled' : margin >= 0n ? 'on_time' : 'late';
+  return { elapsedMs: Number(elapsed) / 1000, marginMs: Number(margin) / 1000, outcome };
 }
 
 export function verify(bundle) {
@@ -132,7 +139,7 @@ function calculate(tickets, declaredMonth) {
     ids.add(id);
     const opened = instant(ticket.openedAt, id);
     const closed = instant(ticket.closedAt, id);
-    const month = periodOf(closed);
+    const month = periodOf(Number(closed / 1000n));
     period ??= month;
     // A UTC closure in late December 2099 can already be January 2100 in Riyadh.
     if (

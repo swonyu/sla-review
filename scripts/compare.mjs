@@ -1,5 +1,5 @@
 // Pure, local comparison. Each file has to pass its own checks before we join by ID.
-import { EvidenceError, readEvidence, readSource, ticketTiming } from './audit.mjs';
+import { EvidenceError, readEvidence, readSource, instantMicros, ticketTiming } from './audit.mjs';
 
 const fields = ['openedAt', 'closedAt', 'limitMinutes', 'cancelled'];
 
@@ -79,7 +79,7 @@ function detailRow(row) {
     closedAt,
     limitMinutes,
     cancelled,
-    ...ticketTiming(Date.parse(openedAt), Date.parse(closedAt), limitMinutes, cancelled),
+    ...ticketTiming(instantMicros(openedAt), instantMicros(closedAt), limitMinutes, cancelled),
   };
 }
 
