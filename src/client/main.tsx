@@ -39,9 +39,12 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   const [period, setPeriod] = useState(replay?.period ?? '2026-06');
   const [testing, setTesting] = useState(!!replay);
 
-  const [periods, setPeriods] = useState<Summary[]>([]);
-  const [quarters, setQuarters] = useState<Quarter[]>([]);
-  const [loaded, setReport] = useState<Report>();
+  // Both initial loads and review recovery install one complete GraphQL result.
+  const [{ periods, quarters, report: loaded }, setView] = useState<{
+    periods: Summary[];
+    quarters: Quarter[];
+    report?: Report;
+  }>({ periods: [], quarters: [] });
   // The selector updates one render before the loading effect runs.
   // Never let a new month point at an old export or review.
   const report = loaded?.summary.period === period ? loaded : undefined;
@@ -80,13 +83,10 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
   useEffect(() => {
     let active = true;
     setFailedPeriod(undefined);
-    setReport(undefined);
+    setView((view) => ({ ...view, report: undefined }));
     loadReport(period)
       .then((result) => {
-        if (!active) return;
-        setPeriods(result.periods);
-        setQuarters(result.quarters);
-        setReport(result.report);
+        if (active) setView(result);
       })
       .catch(() => {
         if (active) setFailedPeriod(period);
@@ -228,7 +228,7 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
                 {t('Test a rule', 'جرّب قاعدة')}
               </button>
               <ExportButton key={period} report={report} />
-              {latest && (
+              {!readOnly && latest && (
                 <span className={'last ' + latest.decision}>
                   {latest.followUp && latest.decision === 'acknowledged'
                     ? t('Follow-up completed', 'اكتملت المتابعة')
@@ -236,20 +236,22 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
                   · {latest.revision}
                 </span>
               )}
-              {!readOnly && report.summary.eligible > 0 && (
+              {(readOnly ? !!draft : report.summary.eligible > 0) && (
                 <button
-                  id="review"
+                  id={readOnly ? 'view-draft' : 'review'}
                   className="primary"
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setReviewing(true)}
                 >
                   <PencilLine />
-                  {draft
-                    ? t('Resume review', 'إكمال المراجعة')
-                    : latest
-                      ? t('Review history', 'سجل المراجعات')
-                      : t('Record review', 'سجّل المراجعة')}
+                  {readOnly
+                    ? t('View draft', 'عرض المسودة')
+                    : draft
+                      ? t('Resume review', 'إكمال المراجعة')
+                      : latest
+                        ? t('Review history', 'سجل المراجعات')
+                        : t('Record review', 'سجّل المراجعة')}
                 </button>
               )}
             </div>
@@ -276,7 +278,16 @@ function Workspace({ toggleLanguage }: { toggleLanguage: () => void }) {
         {report && reviewing && (
           <ReviewPanel
             report={report}
-            update={setReport}
+            onRefresh={setView}
+            onSave={(updated) =>
+              setView({
+                report: updated,
+                periods: periods.map((month) =>
+                  month.period === updated.summary.period ? updated.summary : month,
+                ),
+                quarters,
+              })
+            }
             close={() => setReviewing(false)}
             draft={draft}
             setDraft={(value) => setDrafts((previous) => ({ ...previous, [period]: value }))}

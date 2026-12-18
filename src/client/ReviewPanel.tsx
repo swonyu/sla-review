@@ -24,19 +24,22 @@ export interface Draft {
   note: string;
   decision?: Choice;
   assignment?: AssignmentDraft;
+  // Keep saved details separate from edits. Completion always uses the saved task.
+  inherited?: AssignmentDraft;
   problem?: Problem;
   expectedRevision: number;
 }
 
 interface Props {
   report: Report;
-  update: (report: Report) => void;
+  onSave: (report: Report) => void;
+  onRefresh: (view: Awaited<ReturnType<typeof loadReport>>) => void;
   close: () => void;
   draft?: Draft;
   setDraft: (draft?: Draft) => void;
 }
 
-export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
+export function ReviewPanel({ report, onSave, onRefresh, close, draft, setDraft }: Props) {
   const { t, month } = useCopy();
   const { summary, reviews } = report;
   const { period, revision } = summary;
@@ -55,7 +58,8 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
       ];
   const assigning = input.decision === 'assign' || input.decision === 'revise';
   const completing = input.decision === 'complete';
-  const assignment = input.assignment ?? open ?? { team: '', task: '', dueOn: '' };
+  const draftDetails = completing ? input.inherited : (input.assignment ?? input.inherited);
+  const assignment = draftDetails ?? open ?? { team: '', task: '', dueOn: '' };
   const [showHistory, setShowHistory] = useState(false);
   const composing = !revision || (Boolean(draft) && !showHistory);
   const [stage, setStage] = useState<
@@ -124,7 +128,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
         },
         latest,
       );
-      update({
+      onSave({
         ...report,
         summary: { ...summary, revision: review.revision },
         reviews: [review, ...reviews].slice(0, 20),
@@ -145,7 +149,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
     try {
       const latest = await loadReport(period);
       if (latest.report.summary.revision < revision) throw new Error('Older review history');
-      update(latest.report);
+      onRefresh(latest);
       if (isReadOnly()) {
         setStage('offline');
         return;
@@ -180,7 +184,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
               'تعذّر التخزين في المتصفح. انسخ ملاحظتك وأي تفاصيل للتكليف قبل الإغلاق، ثم أعد تحميل الصفحة للمحاولة مرة أخرى.',
             )}
           </p>
-          {(input.assignment || assigning) && <FollowUpDetails value={assignment} />}
+          {draftDetails && <FollowUpDetails value={draftDetails} />}
           <label htmlFor="note">
             {completing ? t('Outcome', 'نتيجة المتابعة') : t('Review note', 'ملاحظة المراجعة')}
           </label>
@@ -284,7 +288,7 @@ export function ReviewPanel({ report, update, close, draft, setDraft }: Props) {
                       onChange={() => {
                         setAttempts(0);
                         setStage((value) => (value === 'refreshed' ? 'idle' : value));
-                        setDraft({ ...input, decision: choice });
+                        setDraft({ ...input, decision: choice, inherited: open ?? undefined });
                       }}
                     />
                     {label}

@@ -50,6 +50,12 @@ A new port alone does **not** isolate the data. A second process cannot open the
 
 There is no sync between Pages and the service. Use fictional notes only. Local callers can read and submit reviews without signing in. The [file checker](evidence.md) runs separately in the browser. Loading a file there never imports it into the dashboard.
 
+### If a report fails to load
+
+The [client](../src/client/reportValidation.ts) checks the selected month against the menu, quarter totals and scenarios. It checks ticket IDs for duplicates, closure order, Riyadh month, elapsed time and outcomes. The selected summary must agree with its tickets and review history. An inconsistent reply leaves the report unavailable. Choose **Try again** to repeat the read. During review recovery, **Load latest review** keeps your draft open if the read fails.
+
+The service returns timestamps to the millisecond. A finer SQL duration may differ by less than one millisecond, provided the displayed timestamps still support the outcome. These checks cannot detect a source omission when all returned rows and totals agree. [Compare the export with the source](evidence.md#find-the-missing-ticket) to check membership.
+
 ### Recover a draft after a conflict
 
 1. Open June in two tabs before saving in either. Use the same browser profile and origin.
@@ -59,7 +65,7 @@ There is no sync between Pages and the service. Use fictional notes only. Local 
 
 **If an assignment is open**, use **Review history → Update follow-up → Revise assignment** in both tabs at step 2. Keep the existing assignment details, enter different notes and choose **Save assignment** in the same order. Loading the latest review keeps your note and any assignment fields you edited. Check the latest assignment before revising or completing it. Reloading the page can lose the draft.
 
-Closing the panel keeps a draft available under **Resume review** while the page stays open. If the static demo becomes read-only, copy the note and assignment details before closing. [Two-tab test](../tests/browser/followUp.spec.ts) · [HTTP conflict example](api.md#save-and-complete-a-review)
+Closing the panel keeps a draft available under **Resume review** while the page stays open. If the static demo becomes read-only, choose **View draft** in its month to copy your note and assignment details before you reload or close the tab. [Two-tab test](../tests/browser/followUp.spec.ts) · [HTTP conflict example](api.md#save-and-complete-a-review)
 
 ## Preview the static demo
 

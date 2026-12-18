@@ -72,14 +72,14 @@ function instant(value, id) {
   return ms;
 }
 
-function periodOf(ms) {
+export function periodOf(ms) {
   const parts = Object.fromEntries(
     localMonth.formatToParts(ms).map(({ type, value }) => [type, value]),
   );
-  return `${parts.year}-${parts.month}`;
+  return `${parts.year.padStart(4, '0')}-${parts.month}`;
 }
 
-function percent(n, d) {
+export function percent(n, d) {
   // Round positive rational numbers like PostgreSQL numeric, including half-ties.
   return Math.floor((2000 * n + d) / (2 * d)) / 10;
 }

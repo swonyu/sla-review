@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadReport } from '../../src/client/api.js';
+import { queryReports } from '../../src/server/api.js';
+import { openDatabase } from '../../src/server/database.js';
+import { quarterSchema } from '../../src/server/quarters.js';
+
+type Investigation = Awaited<ReturnType<typeof loadReport>>;
+
+test('the client rejects inconsistent GraphQL rows even if their counts and types look right', async (t) => {
+  const db = await openDatabase();
+  t.after(() => db.close());
+  let change: (data: Investigation) => void = () => {};
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) => {
+    const { body, status } = await queryReports(db, JSON.parse(String(init.body)));
+    assert.equal(status, 200);
+    const { data } = body as { data: Investigation };
+    change(data);
+    return Response.json(body);
+  });
+
+  const cases: Record<string, typeof change> = {
+    'outside Riyadh window': ({ report }) => {
+      const row = report.tickets[0];
+      row.openedAt = '2026-05-31T19:59:59.999Z';
+      row.closedAt = '2026-05-31T20:59:59.999Z';
+    },
+    'one millisecond of excess duration': ({ report }) => {
+      report.tickets[0].elapsedMinutes += 1 / 60000;
+    },
+    'reported elapsed time would miss the deadline': ({ report }) => {
+      report.tickets[0].elapsedMinutes = 60.000001;
+    },
+    'duplicate ID': ({ report }) => {
+      report.tickets[0].id = report.tickets[1].id;
+    },
+    'wrong ticket outcome': ({ report }) => {
+      report.tickets[0].outcome = 'late';
+    },
+    'wrong cancellation flag': ({ report }) => {
+      report.tickets[0].cancelled = true;
+    },
+    'wrong time order': ({ report }) => {
+      report.tickets.reverse();
+    },
+    'zero limit': ({ report }) => {
+      report.tickets[0].limitMinutes = 0;
+    },
+    'incorrect rates on both summaries': ({ periods, report }) => {
+      periods[0].adjustedPct = report.summary.adjustedPct = 91;
+    },
+    'nonpositive target on both summaries': ({ periods, report }) => {
+      periods[0].targetPct = report.summary.targetPct = 0;
+    },
+    'wrong monthly verdict': ({ periods }) => {
+      periods[1].meetsTarget = true;
+    },
+    'duplicate month': ({ periods }) => {
+      periods.push(periods[0]);
+    },
+    'quarter sum mismatch': ({ quarters }) => {
+      quarters[0].cancelled++;
+    },
+    'impossible projected verdict': ({ quarters }) => {
+      quarters[0].meetsTarget = true;
+    },
+    'sufficient but nonminimal scenario': ({ quarters }) => {
+      quarters[0].additionalNeeded = 3;
+      quarters[0].additionalPct = 90.1;
+    },
+    'inconsistent revision': ({ periods }) => {
+      periods[0].revision++;
+    },
+  };
+  for (const [reason, alter] of Object.entries(cases)) {
+    change = alter;
+    await assert.rejects(loadReport('2026-06'), /Report unavailable/, reason);
+  }
+  change = () => {};
+  assert.equal((await loadReport('2026-06')).report.tickets.length, 100);
+});
+
+test('the client accepts partial, mixed-target, ineligible and 100% SQL quarters', async (t) => {
+  const db = await openDatabase(undefined, { seed: false });
+  t.after(() => db.close());
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) => {
+    const { body, status } = await queryReports(db, JSON.parse(String(init.body)));
+    return Response.json(body, { status });
+  });
+  // Exercise the real SQL view with a different target policy in this database only.
+  await db.exec(`
+    ALTER VIEW summaries RENAME TO fixed_target;
+    CREATE VIEW summaries AS
+    SELECT period, total, "onTime", late, cancelled, eligible, target AS "targetPct",
+           "reportedPct", "adjustedPct", "onTime" * 100 >= target * nullif(eligible, 0) AS "meetsTarget", revision
+    FROM fixed_target CROSS JOIN LATERAL (
+      SELECT CASE WHEN period = '2025-04' THEN 95 WHEN period >= '2025-07' THEN 100 ELSE 90 END AS target
+    ) AS policy;
+    ${quarterSchema}
+    INSERT INTO tickets (id, opened_at, closed_at, limit_minutes, cancelled)
+    SELECT 'example-' || n, month, month + interval '60 minutes'
+      + CASE WHEN n = 9 THEN interval '1 millisecond' ELSE interval '0' END,
+      60, n <= 3
+    FROM generate_series(1, 12) AS n
+    CROSS JOIN LATERAL (SELECT make_date(2025, n, 1) AS month) starts;
+    INSERT INTO tickets VALUES
+      ('تذكرة', '0001-01-01 04:00:00.123455Z', '0001-01-01 05:00:00.123456Z', 1500, false);
+  `);
+  const { report, quarters } = await loadReport('0001-01');
+  assert.equal(report.tickets[0].id, 'تذكرة');
+  assert.deepEqual(
+    quarters.map((q) => [q.adjustedPct, q.targetPct, q.additionalNeeded]),
+    [
+      [100, 100, 0],
+      [66.7, 100, null],
+      [100, null, null],
+      [null, 90, null],
+      [null, null, null],
+    ],
+  );
+  assert.equal((await loadReport('2025-09')).report.tickets[0].outcome, 'late');
+
+  // This SQL outcome cannot be reproduced from the millisecond timestamps.
+  await db.exec(`INSERT INTO tickets VALUES
+    ('precision', '2024-05-01 00:00:00.123456Z', '2024-05-01 01:00:00.123457Z', 60, false)`);
+  await assert.rejects(loadReport('2024-05'), /Report unavailable/);
+});

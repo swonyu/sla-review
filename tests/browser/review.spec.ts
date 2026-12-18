@@ -241,6 +241,32 @@ eachBuild((mode, base) => {
       await expect(entries(page)).toHaveCount(100);
     });
   } else {
+    test('storage loss leaves a closed draft available to copy', async ({ page }) => {
+      await page.goto(base());
+      await draft(page, 'Saved example');
+      await page.locator('button[type=submit]').click();
+      await page.locator('#add-review').click();
+      await page.locator('#note').fill('Unsubmitted example');
+      await page.keyboard.press('Escape');
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const request = indexedDB.deleteDatabase('sla-review.demo.v1');
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+          }),
+      );
+      await expect(page.locator('.last')).toHaveCount(0);
+      await page.locator('#period').selectOption('2026-05');
+      await expect(page.locator('[data-ticket]')).toHaveCount(40);
+      await expect(page.locator('#review')).toHaveCount(0);
+      await page.locator('#period').selectOption('2026-06');
+      await page.locator('#view-draft').click();
+      await expect(page.locator('#note')).toHaveValue('Unsubmitted example');
+      await expect(page.locator('#note')).toHaveJSProperty('readOnly', true);
+      await expect(page.locator('button[type=submit]')).toHaveCount(0);
+    });
+
     test('storage cleared with a draft open switches the panel to read only', async ({ page }) => {
       await page.goto(base());
       await draft(page, 'Recoverable review');

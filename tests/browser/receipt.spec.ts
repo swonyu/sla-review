@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { queryReports } from '../../src/server/api.js';
+import { openDatabase } from '../../src/server/database.js';
 import type { Report } from '../../src/shared/contract.js';
 import { eachBuild } from './builds.js';
 
@@ -169,6 +171,12 @@ eachBuild((mode, base) => {
         expectIncompleteReport(page, base(), (report) => Object.assign(report, change)),
       );
     }
+    await expectIncompleteReport(page, base(), ({ tickets }) => {
+      tickets[0].openedAt = '2026-06-01T00:00:00.000Z';
+    });
+    await expectIncompleteReport(page, base(), ({ reviews }) => {
+      reviews[0].note = '';
+    });
     await expectIncompleteReport(page, base(), ({ tickets }) =>
       Object.assign(tickets[0], { id: null }),
     );
@@ -273,4 +281,81 @@ eachBuild((mode, base) => {
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
     expect(writes).toBe(1);
   });
+});
+
+eachBuild((mode, base) => {
+  if (mode === 'client') {
+    test('review recovery refreshes the month and quarter from one read', async ({ page }) => {
+      await page.goto(base());
+      await page.locator('#review').click();
+      await page.locator('[value="flagged"]').check();
+      await page.locator('#note').fill(note);
+      await page.route(base() + '/api/reviews', (route) => route.abort(), { times: 1 });
+      await page.locator('button[type=submit]').click();
+      await expectUnconfirmed(page);
+
+      const revised = await openDatabase();
+      try {
+        await revised.exec("UPDATE tickets SET cancelled = true WHERE id = 'T-2606-001'");
+        await page.route(
+          base() + '/graphql',
+          async (route) => {
+            const { body, status } = await queryReports(revised, route.request().postDataJSON());
+            await route.fulfill({ status, json: body });
+          },
+          { times: 1 },
+        );
+        await page.locator('#refresh-review').click();
+        await expect(page.locator('.review-result')).toContainText('92.3%');
+        await expect(page.locator('#note')).toHaveValue(note);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.comparison')).toContainText('84 of 91');
+        await page.locator('#compare').click();
+        await expect(page.locator('#quarter-base')).toContainText('114 / 127');
+        await expect(page.locator('.month-detail').first()).toContainText('84 of 91');
+      } finally {
+        await revised.close();
+      }
+    });
+  } else {
+    for (const choice of ['revise', 'complete']) {
+      test(`a ${choice} draft keeps its inherited assignment after storage loss and a month change`, async ({
+        page,
+      }) => {
+        await page.goto(base());
+        await page.locator('#review').click();
+        await assign(page);
+        await page.locator('#note').fill('Initial assignment');
+        await page.locator('button[type=submit]').click();
+        await page.locator('#add-review').click();
+        await page.locator('[value="revise"]').check();
+        if (choice === 'complete') {
+          // Completing refers to the saved task, even after an unsaved edit.
+          await page.locator('#followup-team').selectOption('quality');
+          await page.locator('[value="complete"]').check();
+        }
+        await page.locator('#note').fill(note);
+        await page.keyboard.press('Escape');
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve, reject) => {
+              const request = indexedDB.deleteDatabase('sla-review.demo.v1');
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+            }),
+        );
+        await page.locator('#period').selectOption('2026-05');
+        await expect(page.locator('[data-ticket]')).toHaveCount(40);
+        await page.locator('#period').selectOption('2026-06');
+        await page.locator('#view-draft').click();
+        await expect(page.locator('#note')).toHaveValue(note);
+        await expect(page.locator('dialog dd')).toHaveText([
+          'Reporting',
+          assignment.dueOn,
+          'Check cancellation exclusions',
+        ]);
+        await expect(page.locator('button[type=submit]')).toHaveCount(0);
+      });
+    }
+  }
 });

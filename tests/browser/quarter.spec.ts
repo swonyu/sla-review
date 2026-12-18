@@ -117,6 +117,38 @@ eachBuild((mode, base) => {
     test('a malformed response keeps the quarter link available for retry', async ({ page }) => {
       type Data = Awaited<ReturnType<typeof loadReport>>;
       const cases: [string, (data: Data) => void][] = [
+        [
+          'closing before opening',
+          ({ report }) => {
+            report.tickets[0].openedAt = '2026-06-01T00:00:00.000Z';
+          },
+        ],
+        [
+          'duplicate replaces a ticket',
+          ({ report }) => {
+            report.tickets[0] = report.tickets[1];
+          },
+        ],
+        [
+          'missing eligible verdict',
+          ({ report }) => {
+            report.summary.meetsTarget = null;
+          },
+        ],
+        ['missing April from the quarter', ({ quarters }) => quarters[0].periods.shift()],
+        ['missing April from the menu', ({ periods }) => periods.pop()],
+        [
+          'invalid target',
+          ({ report }) => {
+            report.summary.targetPct = -3;
+          },
+        ],
+        [
+          'wrong scenario rate',
+          ({ quarters }) => {
+            quarters[0].oneAddedPct = 90;
+          },
+        ],
         ['null quarter', (data) => Object.assign(data, { quarters: [null] })],
         ['missing months', ({ quarters }) => Object.assign(quarters[0], { periods: undefined })],
         ['wrong quarter', ({ quarters }) => Object.assign(quarters[0], { quarter: '2026-Q1' })],

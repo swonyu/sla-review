@@ -24,6 +24,8 @@ export class EvidenceError extends Error {
   constructor(code: EvidenceCode, ticketId?: string);
 }
 
+export function percent(n: number, d: number): number;
+export function periodOf(ms: number): string;
 export function ticketTiming(
   openedMs: number,
   closedMs: number,
