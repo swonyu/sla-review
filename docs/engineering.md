@@ -59,7 +59,9 @@ The [report](../src/client/main.tsx) and [file checker](../src/client/verify.tsx
 | Could two different files produce the same rate? | [Match by ticket ID](../scripts/compare.mjs) | [Swapped IDs](../tests/evidence/compare.test.mjs) · [Browser comparison](../tests/browser/source.spec.ts) |
 | What if two reviewers save at once? | [Revision check](../src/server/database.ts#L214-L252) | [Competing requests](../tests/server/app.test.ts#L109-L130) |
 | What if saving the assignment fails? | [Review and assignment transaction](../src/server/database.ts#L229-L261) | [Rollback and retry](../tests/server/followUp.test.ts#L19-L39) |
-| What if a second server opens the same data? | [Directory lock](../src/server/app.ts#L89-L124) | [Process and alias test](../tests/server/ownership.test.ts) |
+| Can HTTP respond while SQL is unavailable? | [Readiness query](../src/server/readiness.ts) | [Missing tables and a stalled read](../tests/server/readiness.test.ts) |
+| Which assignment survives a restart? | [Local service check](../scripts/service-check.ts) | [Run the example](service.md) · [Reject incomplete receipts](../tests/server/service-check.test.ts) |
+| What if a second server opens the same data? | [Directory lock](../src/server/app.ts#L91-L126) | [Process and alias test](../tests/server/ownership.test.ts) |
 | Can I reproduce the result independently? | [Verifier](../scripts/audit.mjs) | [Altered exports](../tests/evidence/audit.test.mjs) · [Offline check](../tests/browser/verify.spec.ts) |
 | What if browser storage fails? | [Static demo storage](../src/demo/browser.ts) | [Browser journeys](../tests/browser/review.spec.ts) |
 | What changes in Arabic? | [Locale and digits](../src/client/locale.ts) | [Ticket counts](../tests/server/arabicTickets.test.ts) · [Navigation](../tests/browser/navigation.spec.ts) |
@@ -108,7 +110,9 @@ No email, reminders or identities are involved. The report can show who is respo
 
 ## Requests
 
-The [Node service](../src/server/app.ts) accepts `GET /api/health`, `POST /graphql` for reads and `POST /api/reviews` for new decisions. The [API walkthrough](api.md) uses a disposable session to read June, save a review, reproduce a conflict and complete the assignment. It includes [query validation](api.md#query-validation), [review errors](api.md#review-errors) and [HTTP errors](api.md#http-errors).
+The [Node service](../src/server/app.ts) answers `GET /api/health` without touching storage. `GET /api/ready` runs a read-only SQL check. A failed query or a one-second timeout returns 503. [Check an uncertain save](service.md#if-a-save-times-out) by reading the report before sending another decision.
+
+Use `POST /graphql` for reads, `POST /api/policy-check` to compare deadlines and `POST /api/reviews` for new decisions. The [API walkthrough](api.md) uses a disposable session to read June, save a review, reproduce a conflict and complete the assignment. It includes [query validation](api.md#query-validation), [review errors](api.md#review-errors) and [HTTP errors](api.md#http-errors).
 
 ## Input contract
 

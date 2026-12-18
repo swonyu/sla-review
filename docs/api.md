@@ -18,9 +18,12 @@ Keep the server running. In a second terminal, set `base` to the printed address
 ```sh
 base=http://127.0.0.1:4173
 curl -i "$base/api/health"
+curl -i "$base/api/ready"
 ```
 
-Expect HTTP 200 with `{"ok":true}`. Health confirms the HTTP handler responded. Use the June query below to check the data.
+Health returns HTTP 200 with `{"ok":true}` when the HTTP handler responds, even if the database is busy. Readiness returns HTTP 200 with `{"ready":true}` when a read-only SQL check succeeds within one second.
+
+The check looks for at most one row each in `outcomes`, `reviews` and `review_followups`. Empty tables are valid. It also checks the columns used for review eligibility in `tickets` and verifies that `quarter_totals` resolves without computing the totals. Readiness does not test writes or persistence. Use the June query below to check report data.
 
 ## Routes
 
@@ -30,6 +33,7 @@ Expect HTTP 200 with `{"ok":true}`. Health confirms the HTTP handler responded. 
 | GET | `/verify.html` | File checker HTML. [Single export](https://swonyu.github.io/sla-review/verify.html#export), [comparison](https://swonyu.github.io/sla-review/verify.html#source) and [incident](https://swonyu.github.io/sla-review/verify.html#incident) are browser views. |
 | GET | `/assets/<name>` | One built file, including `/assets/notices.txt`. Use the names in the built HTML for hashed assets. |
 | GET | `/api/health` | 200 with `{"ok":true}`. |
+| GET | `/api/ready` | 200 with `{"ready":true}` after the [database check](../tests/server/readiness.test.ts). |
 | POST | `/graphql` | 200 with the requested fields under `data`. |
 | POST | `/api/policy-check` | 200 with the original counts, simulated totals and IDs whose outcomes would change. |
 | POST | `/api/reviews` | 201 with the newly stored review. |
@@ -176,7 +180,7 @@ An invalid setting, unknown field or date outside the month returns 400. A valid
 
 ## HTTP errors
 
-These checks also cover malformed requests sent to GraphQL. Errors at the HTTP layer use `{"error":"…"}`, distinct from the GraphQL `errors` array.
+These checks also cover malformed requests sent to GraphQL. HTTP errors use `{"error":"…"}`, distinct from the GraphQL `errors` array. A failed readiness check returns only `{"ready":false}`.
 
 | Status | Trigger or recovery |
 | --- | --- |
@@ -186,6 +190,7 @@ These checks also cover malformed requests sent to GraphQL. Errors at the HTTP l
 | 415 | Send each POST request as `Content-Type: application/json`. |
 | 413 | Total request body exceeds 16 KiB (16,384 bytes). |
 | 400 | Invalid UTF-8, JSON or policy settings. |
-| 500 | Unexpected handler failure. Check service health and read the latest review before retrying a write whose result is uncertain. |
+| 500 | Unexpected handler failure. Check readiness and read the latest review before retrying a write whose result is uncertain. |
+| 503 | The readiness query failed or reached its deadline. Concurrent requests share one query. If it times out, readiness stays false until that query finishes and a fresh check succeeds. Retry after the service catches up. |
 
 The service has no accounts, authentication or rate limiter. Another local program can call it. Keep the data fictional. [Storage and recovery](development.md#where-state-lives) · [Assignment rollback tests](../tests/server/followUp.test.ts)

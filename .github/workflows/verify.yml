@@ -33,6 +33,50 @@ jobs:
 
       - run: npm ci
       - run: npm run format:check
+      - name: Check concurrent edits and local service recovery
+        run: |
+          receipt="$(npm run -s check:service)" || exit 1
+          RECEIPT="$receipt" node <<'NODE'
+            const assert = require("node:assert/strict");
+            const fs = require("node:fs");
+            try {
+              const r = JSON.parse(process.env.RECEIPT);
+              const { graphql: g, writes: w, evidenceSha256 } = r;
+              const { p50Ms, p95Ms } = g;
+              const { winner } = w;
+              assert([p50Ms, p95Ms].every(Number.isFinite) && p50Ms > 0 && p95Ms >= p50Ms);
+              assert(Number.isInteger(winner) && winner >= 1 && winner <= 8);
+              assert.match(evidenceSha256, /^[a-f0-9]{64}$/);
+              // Only the measured times, winner and digest vary in this synthetic exercise.
+              assert.deepEqual(r, {
+                period: "2026-06", tickets: 100, http: { requests: 49, errors: 0 },
+                health: [200, 200], ready: [200, 200],
+                graphql: { scope: "Loopback HTTP through JSON parsing, before writes",
+                  reads: 32, concurrency: 8, p50Ms, p95Ms },
+                writes: { created: 1, conflicts: 7, winner, revision: 1, followUp: {
+                  team: ["reporting", "operations", "quality"][(winner - 1) % 3],
+                  task: ["exclusions", "deadlines", "timestamps"][Math.floor((winner - 1) / 3)],
+                  dueOn: `2026-07-0${winner}`
+                } },
+                interruption: "SIGKILL", staleRetry: 409, reviews: 1, evidenceSha256
+              });
+
+              const { team, task, dueOn } = w.followUp;
+              const summary = [
+                `### Local service recovery · synthetic ${r.period}`,
+                `HTTP health ${r.health.join(" → ")} · storage ready ${r.ready.join(" → ")} · ${r.http.requests} requests · ${r.http.errors} unexpected HTTP errors`,
+                `${g.reads} timed GraphQL reads, ${g.concurrency} at once · p50 ${p50Ms} ms · p95 ${p95Ms} ms. ${g.scope}.`,
+                `${w.created} saved · ${w.conflicts} conflicts · writer ${winner} assigned ${task} to ${team} for ${dueOn}.`,
+                `After ${r.interruption} and restart, stale retry HTTP ${r.staleRetry} · revision ${w.revision} · ${r.reviews} stored review.`,
+                `${r.tickets} tickets · matching evidence SHA-256 \`${evidenceSha256}\``
+              ].join("\n\n");
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+              console.log(summary);
+            } catch {
+              console.error("Could not validate or summarize the local service receipt.");
+              process.exitCode = 1;
+            }
+          NODE
       - name: Typecheck and build the app
         run: npm run build
       - name: Test the server and evidence files

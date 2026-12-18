@@ -5,6 +5,7 @@ import { extname, join } from 'node:path';
 import { checkProposal } from './proposal.js';
 import { queryReports, writeReview } from './api.js';
 import { openDatabase } from './database.js';
+import { createReadinessCheck } from './readiness.js';
 
 interface AppOptions {
   dataDir?: string;
@@ -130,6 +131,7 @@ export async function createApp({ dataDir, staticDir }: AppOptions = {}) {
     owner?.lock.close();
     throw error;
   });
+  const checkReady = createReadinessCheck(db);
 
   async function route(req: IncomingMessage, res: ServerResponse) {
     if (!localRequest(req)) {
@@ -155,6 +157,10 @@ export async function createApp({ dataDir, staticDir }: AppOptions = {}) {
       return json(res, status, body);
     }
     if (path === '/api/health') return json(res, 200, { ok: true });
+    if (path === '/api/ready') {
+      const ready = await checkReady();
+      return json(res, ready ? 200 : 503, { ready });
+    }
     if (staticDir) return serveAsset(res, staticDir, path);
     json(res, 404, { error: 'Not found.' });
   }

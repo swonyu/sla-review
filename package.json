@@ -18,6 +18,7 @@
     "test:pdf": "node tests/pdf/check.mjs",
     "build:demo": "tsx scripts/demo.ts",
     "check": "npm run build && npm test && npm run drill && npm run build:demo && npm run test:browser",
+    "check:service": "node --import tsx scripts/service-check.ts",
     "verify": "node scripts/verify.mjs",
     "drill": "node --import tsx scripts/drill.ts",
     "benchmark": "node --import tsx scripts/measure-reports.ts",

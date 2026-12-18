@@ -8,6 +8,8 @@ I built SLA Review so a service team can check a monthly report against its agre
 
 **[Can we shorten the deadline on June 16?](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16)** Change 55 minutes to 54. One ticket changes the verdict. [Compare the SQL](src/server/proposal.ts) · [See the boundary test](tests/server/proposal.test.ts)
 
+[Which assignment survived the restart?](docs/service.md) The check sends eight edits at once. The local service saves one.
+
 [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [90,000 rows, one missing ticket](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)

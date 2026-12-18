@@ -8,6 +8,8 @@
 
 **[هل نحقق المستهدف إذا قصّرنا المهلة يوم 16 يونيو؟](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16)** غيّر المهلة من 55 إلى 54 دقيقة. تذكرة واحدة تغيّر النتيجة. [استعلام التحقّق](src/server/proposal.ts) · [اختبار لحظة تغيّر المهلة](tests/server/proposal.test.ts)
 
+[أي تكليف بقي بعد إعادة تشغيل الخدمة؟](docs/service.md#بالعربية) يرسل الاختبار ثمانية تعديلات دفعة واحدة، وتحفظ الخدمة المحلية تعديلًا واحدًا.
+
 [نتيجة الربع الثاني](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [جرّب قاعدة](https://swonyu.github.io/sla-review/#policy/2026-05) · [تحقّق من بلاغ يوليو](https://swonyu.github.io/sla-review/verify.html#incident) · [افحص ملفًا](https://swonyu.github.io/sla-review/verify.html) · [90,000 صف وتذكرة مفقودة](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [نتائج البناء والاختبارات](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
 
 [![مقارنة نسبة التقرير بنسبة الالتزام بالاتفاقية مع سجل التذاكر وحالة كل تذكرة](docs/overview-ar.png)](https://swonyu.github.io/sla-review/)
