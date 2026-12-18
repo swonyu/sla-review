@@ -139,7 +139,7 @@ async function recentReviews(tx: Transaction, period: string, limit: number) {
 }
 
 // Use the same indexable Riyadh window for ticket reads and review eligibility.
-const closedInMonth = `
+export const closedInMonth = `
   closed_at >= (($1 || '-01')::timestamp AT TIME ZONE 'Asia/Riyadh')
   AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')`;
 

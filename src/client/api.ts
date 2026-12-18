@@ -1,3 +1,4 @@
+import type { Impact, Policy } from '../shared/policy';
 import type { Quarter, Report, Review, Submission, Summary } from '../shared/contract';
 import { consistentReport, isTimestamp } from './reportValidation';
 import { parseSubmission } from '../server/submission';
@@ -100,4 +101,31 @@ export async function saveReview(input: Submission, latest?: Review): Promise<Re
     throw new Error('Could not confirm review');
   }
   return review;
+}
+
+// A count alone cannot detect two tickets swapping places. Reject a stale
+// reply or a different set of changed tickets before creating the brief.
+export async function checkPolicy(summary: Summary, policy: Policy, impact: Impact): Promise<void> {
+  const { period } = summary;
+  const row = await post('/api/policy-check', { period, policy }, 200);
+  if (
+    row?.period !== period ||
+    row.policy?.targetPct !== policy.targetPct ||
+    row.policy.limitMinutes !== policy.limitMinutes ||
+    row.policy.effectiveOn !== policy.effectiveOn ||
+    row.policy.countCancelled !== policy.countCancelled ||
+    row.total !== summary.total ||
+    row.originalOnTime !== summary.onTime ||
+    row.originalEligible !== summary.eligible ||
+    row.eligible !== impact.eligible ||
+    row.onTime !== impact.onTime ||
+    row.rate !== impact.rate ||
+    row.meetsTarget !== impact.meetsTarget ||
+    row.affected !== impact.affected ||
+    row.preserved !== impact.preserved ||
+    !Array.isArray(row.changedIds) ||
+    row.changedIds.length !== impact.changes.length ||
+    impact.changes.some(({ ticket }, index) => row.changedIds[index] !== ticket.id)
+  )
+    throw new Error('Policy check disagrees with the report.');
 }

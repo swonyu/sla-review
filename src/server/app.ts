@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
+import { checkProposal } from './proposal.js';
 import { queryReports, writeReview } from './api.js';
 import { openDatabase } from './database.js';
 
@@ -135,15 +136,21 @@ export async function createApp({ dataDir, staticDir }: AppOptions = {}) {
       return json(res, 403, { error: 'Only local, same-origin requests are allowed.' });
     }
     const path = req.url?.split('?')[0] ?? '';
-    const isPost = path === '/graphql' || path === '/api/reviews';
-    const method = isPost ? 'POST' : 'GET';
+    const handle =
+      path === '/graphql'
+        ? queryReports
+        : path === '/api/reviews'
+          ? writeReview
+          : path === '/api/policy-check'
+            ? checkProposal
+            : null;
+    const method = handle ? 'POST' : 'GET';
     if (req.method !== method) {
       res.setHeader('Allow', method);
       return json(res, 405, { error: 'Method not allowed.' });
     }
-    if (isPost) {
+    if (handle) {
       const input = await readJSON(req);
-      const handle = path === '/graphql' ? queryReports : writeReview;
       const { status, body } = await handle(db, input);
       return json(res, status, body);
     }

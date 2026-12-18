@@ -31,6 +31,7 @@ Expect HTTP 200 with `{"ok":true}`. Health confirms the HTTP handler responded. 
 | GET | `/assets/<name>` | One built file, including `/assets/notices.txt`. Use the names in the built HTML for hashed assets. |
 | GET | `/api/health` | 200 with `{"ok":true}`. |
 | POST | `/graphql` | 200 with the requested fields under `data`. |
+| POST | `/api/policy-check` | 200 with the original counts, simulated totals and IDs whose outcomes would change. |
 | POST | `/api/reviews` | 201 with the newly stored review. |
 
 The [router](../src/server/app.ts) ignores the query string. URL fragments such as `#quarter/2026-Q2` stay in the browser. Static names under `assets/` must be flat and use a supported extension. The router also permits `/favicon.svg` if that file exists. The current build references a hashed SVG under `assets/`. The browser creates exports and prints briefs locally. There is no ticket upload, download or delete endpoint.
@@ -152,6 +153,27 @@ Errors use `{"error":"…"}`. The following examples assume the three sample mon
 | 422 | Plain decision while an assignment is open | Send a complete replacement assignment with `flagged` or record completion with `acknowledged`. |
 | 422 | `"followUp":"complete"` without an open assignment | Check the latest review. Only a flagged review with an assignment opens work. |
 
+## Check a proposed deadline
+
+With the local service running, ask whether June still passes if new tickets get 55 minutes from June 16. [The browser](../src/client/api.ts) sends only the period and settings. [The SQL query](../src/server/proposal.ts) reads source tickets in one statement. It accepts no client totals, notes or tickets.
+
+```sh
+curl -sS "$base/api/policy-check" -H 'Content-Type: application/json' \
+  -d '{"period":"2026-06","policy":{"targetPct":90,"limitMinutes":55,"countCancelled":false,"effectiveOn":"2026-06-16"}}'
+```
+
+Expect 83 on time out of 92, 45 under the proposed limit and 47 under earlier limits. Only `T-2606-092` and `T-2606-098` change outcome. Remove `effectiveOn` to apply the same limit to all June closures and get 80 on time.
+
+| Field | Accepted value |
+| --- | --- |
+| `period` | Reporting month in `YYYY-MM`, based on closing time in Riyadh. |
+| `targetPct` | Whole percent from 1 to 100. The decision compares counts before rounding. |
+| `limitMinutes` | Whole minutes from 1 to 1440, or `null` to keep every recorded deadline. |
+| `countCancelled` | Boolean. True counts cancellations as misses for the whole month. |
+| `effectiveOn` | Optional day in the selected month, `YYYY-MM-DD`. Requires a numerical limit. Openings at or after midnight in Riyadh use that limit. |
+
+An invalid setting, unknown field or date outside the month returns 400. A valid month with no tickets returns 404. A month with only exclusions returns 200 with `rate` and `meetsTarget` set to `null`. The server echoes the month and rule. The browser checks these values, original and proposed counts, rate, verdict, affected and preserved counts, and the ordered list of changed IDs before saving the bilingual brief. A reply to an older setting cannot start a download. This route never writes a review.
+
 ## HTTP errors
 
 These checks also cover malformed requests sent to GraphQL. Errors at the HTTP layer use `{"error":"…"}`, distinct from the GraphQL `errors` array.
@@ -160,10 +182,10 @@ These checks also cover malformed requests sent to GraphQL. Errors at the HTTP l
 | --- | --- |
 | 403 | Use IPv4 loopback with a single matching `Host` header, including the actual port unless it is 80. An `Origin`, if sent, must match the HTTP origin. A POST carrying `Sec-Fetch-Site` also needs `Origin`. The curl commands can omit both. |
 | 405 | Wrong method. Check the `Allow` header. For example, `curl -i "$base/graphql"` returns `Allow: POST`. |
-| 404 | Unknown GET path or missing asset. Check the path and the build output. |
-| 415 | Send both POST routes as `Content-Type: application/json`. |
+| 404 | Unknown GET path, missing asset or no report for the proposed month. Check the path and the build output. |
+| 415 | Send each POST request as `Content-Type: application/json`. |
 | 413 | Total request body exceeds 16 KiB (16,384 bytes). |
-| 400 | Body is invalid UTF-8 or invalid JSON. |
+| 400 | Invalid UTF-8, JSON or policy settings. |
 | 500 | Unexpected handler failure. Check service health and read the latest review before retrying a write whose result is uncertain. |
 
 The service has no accounts, authentication or rate limiter. Another local program can call it. Keep the data fictional. [Storage and recovery](development.md#where-state-lives) · [Assignment rollback tests](../tests/server/followUp.test.ts)

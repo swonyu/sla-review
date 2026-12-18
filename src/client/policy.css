@@ -14,6 +14,7 @@
 .rule-fields label {
   font-weight: 650;
 }
+.rule-fields select,
 .rule-fields input,
 .rule-url input {
   display: block;
@@ -36,6 +37,19 @@
   display: block;
   font-weight: 500;
   margin-top: 4px;
+}
+.rule-date {
+  grid-column: 1 / -1;
+}
+.rule-date-help {
+  margin-block: -2px 12px;
+}
+.rule-scope,
+.rule-download {
+  margin-block-start: 12px;
+}
+.rule-download p {
+  margin-block-start: 5px;
 }
 .rule-cancelled {
   margin-block-end: 18px;

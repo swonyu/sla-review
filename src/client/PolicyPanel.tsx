@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Link2, RotateCcw } from 'lucide-react';
 import type { Report } from '../shared/contract';
-import { evaluatePolicy, type Policy } from '../shared/policy';
+import { evaluatePolicy, validEffectiveOn, type Policy } from '../shared/policy';
 import { latinDigits, useCopy } from './locale';
 import { Panel } from './Panel';
 import { readPolicyLink, ruleFragment } from './policyLink';
@@ -21,7 +21,7 @@ function whole(input: string, maximum: number) {
 }
 
 export function PolicyPanel({ report, initial, close }: Props) {
-  const { t, month } = useCopy();
+  const { t, month, day } = useCopy();
   const { tickets, summary } = report;
   const { period, targetPct } = summary;
   const common = tickets.every((row) => row.limitMinutes === tickets[0].limitMinutes)
@@ -31,14 +31,20 @@ export function PolicyPanel({ report, initial, close }: Props) {
   const [target, setTarget] = useState(String(initial?.targetPct ?? targetPct));
   const [limit, setLimit] = useState(String(initial?.limitMinutes ?? normal));
   const [include, setInclude] = useState(initial?.countCancelled ?? false);
+  const [effectiveOn, setEffectiveOn] = useState(initial?.effectiveOn ?? '');
+  const days = Array.from(
+    { length: 31 },
+    (_, i) => period + '-' + String(i + 1).padStart(2, '0'),
+  ).filter((date) => validEffectiveOn(period, date));
   const targetValue = whole(target, 100);
-  const entered = !limit && !common ? null : whole(limit, 1440);
+  const entered = !limit && !common && !effectiveOn ? null : whole(limit, 1440);
   const policy =
     targetValue === undefined || entered === undefined
       ? null
       : {
           targetPct: targetValue,
-          limitMinutes: entered === common ? null : entered,
+          limitMinutes: !effectiveOn && entered === common ? null : entered,
+          ...(effectiveOn && { effectiveOn }),
           countCancelled: include,
         };
   const content = useRef<HTMLDivElement>(null);
@@ -59,6 +65,7 @@ export function PolicyPanel({ report, initial, close }: Props) {
     setTarget(String(targetPct));
     setLimit(normal);
     setInclude(false);
+    setEffectiveOn('');
     const first = content.current?.querySelector<HTMLInputElement>('#policy-target');
     first?.focus({ preventScroll: true });
     first?.scrollIntoView({ block: 'center' });
@@ -83,8 +90,8 @@ export function PolicyPanel({ report, initial, close }: Props) {
       >
         <p className="muted">
           {t(
-            'Use the same tickets with different rules. The report, reviews and export stay unchanged.',
-            'جرّب قواعد مختلفة على التذاكر نفسها. لن تتغيّر المراجعات أو الأرقام في التقرير والملف المصدّر.',
+            'Test a deadline on the tickets closed this month. The target and cancellation setting apply to the whole report.',
+            'جرّب مهلة على التذاكر التي أُغلقت هذا الشهر. يسري المستهدف وطريقة احتساب الإلغاءات على التقرير كاملًا.',
           )}
         </p>
         <div className="rule-fields">
@@ -125,7 +132,31 @@ export function PolicyPanel({ report, initial, close }: Props) {
               </span>
             )}
           </label>
+          <label className="rule-date">
+            {t('New limit starts', 'بداية تطبيق المهلة')}
+            <select
+              id="policy-date"
+              value={effectiveOn}
+              onChange={(e) => setEffectiveOn(e.currentTarget.value)}
+              aria-describedby={effectiveOn ? 'policy-date-help' : undefined}
+            >
+              <option value="">{t('All tickets', 'كل التذاكر')}</option>
+              {days.map((date) => (
+                <option key={date} value={date}>
+                  {day(date + 'T00:00:00+03:00')}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+        {effectiveOn && (
+          <p className="rule-date-help muted" id="policy-date-help">
+            {t(
+              'Applies to tickets opened from 00:00 Riyadh time on this date. Earlier tickets keep their recorded limits.',
+              'تسري المهلة على التذاكر المفتوحة من منتصف ليل هذا التاريخ بتوقيت الرياض. تحتفظ التذاكر المفتوحة قبله بمهلها المسجّلة.',
+            )}
+          </p>
+        )}
         <label className="choice rule-cancelled">
           <input
             type="checkbox"
@@ -139,7 +170,7 @@ export function PolicyPanel({ report, initial, close }: Props) {
           <PolicyResult
             summary={summary}
             policy={policy}
-            impact={evaluatePolicy(tickets, policy)}
+            impact={evaluatePolicy(tickets, policy, period)}
             tryLimit={tryLimit}
           >
             {controls}

@@ -3,6 +3,8 @@ import { ChevronDown, CircleCheck, CircleX } from 'lucide-react';
 import type { Summary, Ticket } from '../shared/contract';
 import type { Impact, Policy } from '../shared/policy';
 import { useCopy } from './locale';
+import { PolicyBrief } from './PolicyBrief';
+import { ruleFragment } from './policyLink';
 
 interface Props {
   summary: Summary;
@@ -114,8 +116,12 @@ export function PolicyResult({ summary, policy, impact, tryLimit, children }: Pr
         <div className="rule-threshold">
           <p>
             {t(
-              'Shortest common limit that would meet this target on the same tickets.',
-              'أقصر مهلة موحّدة يتحقق بها المستهدف للتذاكر نفسها.',
+              policy.effectiveOn
+                ? 'Shortest limit for tickets opened from the selected date that would meet the monthly target.'
+                : 'Shortest common limit that would meet this target on the same tickets.',
+              policy.effectiveOn
+                ? 'أقصر مهلة للتذاكر المفتوحة بدءًا من التاريخ المحدد يتحقق بها مستهدف الشهر.'
+                : 'أقصر مهلة موحّدة يتحقق بها المستهدف للتذاكر نفسها.',
             )}
           </p>
           <button
@@ -128,7 +134,15 @@ export function PolicyResult({ summary, policy, impact, tryLimit, children }: Pr
           </button>
         </div>
       )}
-      {stillShort > 0 && (
+      {policy.effectiveOn && meetsTarget === false && minimumLimitMinutes === null && (
+        <p className="rule-bound">
+          {t(
+            'No limit from 1 to 1440 minutes can meet this target while earlier deadlines and the cancellation rule stay fixed.',
+            'لا يتحقق المستهدف بأي مهلة من دقيقة إلى 1440 دقيقة مع إبقاء المهل السابقة وطريقة احتساب الإلغاءات كما هي.',
+          )}
+        </p>
+      )}
+      {!policy.effectiveOn && stillShort > 0 && (
         <p className="rule-bound">
           {t(
             `Even if every non-cancelled ticket closed on time, the result would still be ${stillShort} short. A longer limit cannot change a cancellation.`,
@@ -136,6 +150,20 @@ export function PolicyResult({ summary, policy, impact, tryLimit, children }: Pr
           )}
         </p>
       )}
+      {policy.effectiveOn && (
+        <p className="rule-scope" id="policy-scope">
+          {t(
+            `Non-cancelled tickets · ${impact.affected} under the proposed limit · ${impact.preserved} under earlier limits`,
+            `التذاكر غير الملغاة · ${impact.affected} بالمهلة المقترحة · ${impact.preserved} بالمهل السابقة`,
+          )}
+        </p>
+      )}
+      <PolicyBrief
+        key={ruleFragment(summary.period, policy)}
+        summary={summary}
+        policy={policy}
+        impact={impact}
+      />
       {children}
       {nearest.length > 0 && (
         <section className="rule-list" id="policy-nearest">

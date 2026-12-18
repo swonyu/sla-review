@@ -18,6 +18,10 @@ If the Unix socket path is too long, run `TMPDIR=/tmp npm test` from `integratio
 
 Both Node.js versions were tested locally with PostgreSQL 18.7 on macOS arm64. The [temporary server](src/temporary.ts) uses a private directory and a Unix socket with TCP disabled. It ignores PostgreSQL environment settings. The tests load the [sample data](../../src/server/database.ts) and generate [synthetic tickets](test/snapshot.ts) for the export. The runner stops the server and removes its files on success, failure or a handled interrupt. A force kill can leave the process and files behind.
 
+## Check a deadline change
+
+The same run checks the [June 16 proposal](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16) in a read-only PostgreSQL transaction. Of 92 eligible tickets, 47 keep their existing deadlines. The other 45 get a 55-minute deadline. The test checks that only `T-2606-092` and `T-2606-098` change outcome. June still reaches the 90% target with 83 on time.
+
 ## Read the result
 
 | Read-only transaction | Summary revision | Newest review | Both on refresh |

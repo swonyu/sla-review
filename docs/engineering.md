@@ -38,6 +38,14 @@ For a target `t` and eligible count `n`, the required number of on-time closures
 
 To find the shortest common limit, sort non-cancelled tickets by duration. Take the duration of the last ticket needed to meet the target and round up to a whole minute, with a minimum of one. In [May](https://swonyu.github.io/sla-review/#policy/2026-05), the 33rd fastest closure took 71 minutes. At 70 minutes only 32 qualify. If too many tickets are cancelled or the duration exceeds the supported 24 hours, the tool cannot suggest a valid limit. A simulated pass is a change in measurement. It provides no evidence of faster resolution.
 
+### Why the opening date matters
+
+The report selects tickets by **closing month**. A new deadline can take effect by **opening date**. A request opened at 23:59 on June 15 in Riyadh keeps its original deadline even if it closes on June 16. Applying the rule by closing date would change the agreement for a ticket already in progress.
+
+[Try the example](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16). The 47 earlier non-cancelled openings keep their recorded deadlines. To find the shortest new limit, subtract the earlier on-time count from the number required, then rank only the 45 later openings by duration. If the remaining openings cannot close the gap, extending their deadline cannot fix the result. The target and cancellation rule apply to the whole report.
+
+The [SQL calculation](../src/server/proposal.ts) uses `AT TIME ZONE 'Asia/Riyadh'` and compares intervals directly. [TypeScript](../src/shared/policy.ts) computes the opening day in Riyadh and compares the original microsecond timestamps. [The cross-check](../tests/server/proposal.test.ts) covers each of 91 start dates under both cancellation settings. A separate case switches two outcomes in opposite directions. The total stays unchanged, so the browser checks the changed IDs too. [Try the HTTP request](api.md#check-a-proposed-deadline) or [run it on PostgreSQL](../integrations/postgresql/README.md#check-a-deadline-change).
+
 [Rule links](../src/client/policyLink.ts) are URL fragments restricted to the three sample months and bounded settings. The copy action discards the query string and includes no notes, ticket IDs or timestamps. For example, [`#policy/2026-05/90/71/exclude`](https://swonyu.github.io/sla-review/#policy/2026-05/90/71/exclude) selects May, a 90% target, 71 minutes and excluded cancellations. Opening the link recalculates with the sample in that copy of the app. [Browser tests](../tests/browser/policy.spec.ts) check unchanged export bytes, draft preservation and clipboard failure.
 
 ## Code and tests

@@ -24,6 +24,8 @@ test('original policy matches PostgreSQL across the three months before simulati
       minimumOnTime: minimum,
       shortfall: gap,
       changes: [],
+      preserved: 0,
+      affected: 0,
     });
     assert.equal(nearest.length, gap ?? 0);
     return { tickets: report.tickets, nearest, minimumLimitMinutes };

@@ -6,6 +6,8 @@ I built SLA Review so a service team can check a monthly report against its agre
 
 **June’s report says 85%. Applying the service agreement gives 92.4%.** Both count the same 85 on-time resolutions. The report includes all 100 closed tickets. The agreement excludes eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
+**[Can we shorten the deadline on June 16?](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16)** Change 55 minutes to 54. One ticket changes the verdict. [Compare the SQL](src/server/proposal.ts) · [See the boundary test](tests/server/proposal.test.ts)
+
 [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [90,000 rows, one missing ticket](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
 
 [![June report with 85 on-time tickets, seven late and eight cancelled. Each square opens the underlying ticket.](docs/overview.png)](https://swonyu.github.io/sla-review/)
@@ -20,6 +22,27 @@ The demo runs in your browser with precomputed SQL results. Use **العربية
 4. Choose **Export evidence**. You get the whole month, even when the log is filtered. Notes and assignments stay out of the file.
 
 Use the arrow keys to move through the grid, Enter to open a ticket and Escape to close it. On a phone, open the menu to jump to the log. [Arabic on a phone](docs/mobile-ar.png) · [Month comparison](docs/compare.png)
+
+## A shorter deadline halfway through the month
+
+In this example, the client proposes 55 minutes for tickets opened from midnight June 16 in Riyadh. Do we still meet 90%? [Open the proposal](https://swonyu.github.io/sla-review/#policy/2026-06/90/55/exclude/2026-06-16) and try three settings on the same June closures.
+
+| Deadline | Tickets on time | Rate | Decision |
+| --- | ---: | ---: | --- |
+| 55 minutes from June 16 | 83 of 92 | 90.2% | Met |
+| 54 minutes from June 16 | 82 of 92 | 89.1% | Missed |
+| 55 minutes for all tickets | 80 of 92 | 87.0% | Missed |
+
+At 55 minutes, 45 tickets use the new limit and 47 keep their original deadlines. Only `T-2606-092` and `T-2606-098` change from on time to late. Select **All tickets** to see how backdating the change would affect the result. The eight cancellations stay excluded.
+
+**Download rule brief** saves the proposal in English and Arabic. The published example calculates the result in your browser. The [local app](#run-the-full-app) also runs an [independent SQL check](docs/api.md#check-a-proposed-deadline) before download. A mismatch stops the download. Neither version changes a review or sends anyone a message.
+
+To check the example without starting a server, run these commands from the repository root with [Node.js and npm](#run-the-full-app). The tests use an in-memory database. They compare the browser calculation with SQL for all 91 days in the sample quarter, with cancellations included and excluded.
+
+```sh
+npm ci
+npm run test:policy
+```
 
 ## June passed. Did the quarter?
 

@@ -368,3 +368,55 @@ test('loopback guard checks the host, port, origin, JSON type and body size', as
   assert.equal(bad.status, 400);
   assert.equal((await save(submission)).status, 201);
 });
+
+test('policy check recalculates the proposal without changing a report or writing a review', async (t) => {
+  const { read, post, url } = await start(t);
+  const period = '2026-06';
+  const policy = { targetPct: 90, limitMinutes: 55, countCancelled: false };
+  const dated = { ...policy, effectiveOn: '2026-06-16' };
+  const before = await read(period);
+  const path = '/api/policy-check';
+  const check = (body: unknown) => post(path, body);
+  const whole = await check({ period, policy });
+  assert.equal(whole.status, 200);
+  assert.equal((await whole.json()).onTime, 80);
+  const proposal = await check({ period, policy: dated });
+  assert.equal(proposal.status, 200);
+  assert.deepEqual(await proposal.json(), {
+    period,
+    policy: dated,
+    total: 100,
+    originalEligible: 92,
+    originalOnTime: 85,
+    eligible: 92,
+    onTime: 83,
+    affected: 45,
+    preserved: 47,
+    changedIds: ['T-2606-092', 'T-2606-098'],
+    rate: 90.2,
+    meetsTarget: true,
+  });
+  const original = await check({ period, policy: { ...policy, limitMinutes: null } });
+  assert.equal((await original.json()).onTime, 85);
+  for (const invalid of [
+    null,
+    { period },
+    { period, policy, note: 'unneeded' },
+    { period: '0000-01', policy },
+    { period, policy: { ...dated, limitMinutes: null } },
+    { period, policy: { ...policy, targetPct: 0 } },
+    { period, policy: { ...policy, countCancelled: 'false' } },
+    { period, policy: { ...policy, limitMinutes: 1441 } },
+    { period, policy: { ...policy, effectiveOn: '2026-06-31' } },
+    { period, policy: { ...policy, unknown: 1 } },
+    { period: '2026-05', policy: dated },
+  ])
+    assert.equal((await check(invalid)).status, 400);
+  assert.equal((await check({ period: '2026-07', policy })).status, 404);
+  assert.equal(
+    (await post(path, { period, policy }, { Origin: 'https://example.org' })).status,
+    403,
+  );
+  assert.equal((await fetch(url + path)).status, 405);
+  assert.deepEqual(await read(period), before);
+});

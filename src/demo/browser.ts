@@ -159,3 +159,8 @@ export async function saveReview(input: Submission): Promise<Review> {
     fail(503);
   }
 }
+
+// This build has no Node service. The UI offers an explicitly local preview.
+export async function checkPolicy(): Promise<void> {
+  throw new Error('SQL checks require the local service.');
+}

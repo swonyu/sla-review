@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Client } from 'pg';
 import { Interrupted } from '../../../scripts/interrupt.js';
+import { checkProposal } from '../../../src/server/proposal.js';
 import { queryReports, writeReview } from '../../../src/server/api.js';
 import { openDatabase, sample, schema, type Store } from '../../../src/server/database.js';
 import { quarterSchema } from '../../../src/server/quarters.js';
@@ -208,6 +209,33 @@ try {
       assert.deepEqual(await queryReports(native, input), expected);
     }
     console.log('April to June: selected GraphQL fields match PGlite.');
+    // Pin the business verdict, not only the number of affected tickets.
+    const policy = {
+      targetPct: 90,
+      limitMinutes: 55,
+      countCancelled: false,
+      effectiveOn: '2026-06-16',
+    };
+    assert.deepEqual(await checkProposal(native, { period: june, policy }), {
+      status: 200,
+      body: {
+        period: june,
+        policy,
+        total: 100,
+        originalEligible: 92,
+        originalOnTime: 85,
+        eligible: 92,
+        onTime: 83,
+        affected: 45,
+        preserved: 47,
+        changedIds: ['T-2606-092', 'T-2606-098'],
+        rate: 90.2,
+        meetsTarget: true,
+      },
+    });
+    console.log(
+      'June change read-only in PostgreSQL. 45 under the new limit, 47 unchanged, 83 of 92 on time.',
+    );
     signal.throwIfAborted();
     const history = await interleaveReads(reader, writer);
     await overlapAssignment(reader, writer, history);

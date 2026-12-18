@@ -13,6 +13,7 @@
     "serve": "node dist/server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/server/*.test.ts tests/evidence/*.test.mjs",
+    "test:policy": "tsx --test tests/server/policy.test.ts tests/server/policy-link.test.ts tests/server/proposal.test.ts",
     "test:browser": "playwright test",
     "test:pdf": "node tests/pdf/check.mjs",
     "build:demo": "tsx scripts/demo.ts",
