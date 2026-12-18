@@ -16,7 +16,7 @@ export const monthlyRows = `
   FROM outcomes
   WHERE closed_at >= (($1 || '-01')::timestamp AT TIME ZONE 'Asia/Riyadh')
     AND closed_at < ((($1 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'Asia/Riyadh')
-  ORDER BY closed_at, id`;
+  ORDER BY closed_at, id COLLATE "C"`;
 
 const exporting = new WeakSet<Client>();
 

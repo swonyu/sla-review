@@ -2,6 +2,8 @@
 
 [Open the demo](https://swonyu.github.io/sla-review/) · [العربية](README.ar.md) · [Run locally](#run-the-full-app) · [SQL and tests](docs/engineering.md) · [HTTP API](docs/api.md) · [Check files](docs/evidence.md)
 
+I built SLA Review so a service team can check a monthly report against its agreement and show which tickets changed the result. The demo uses sample data and opens without an account.
+
 **The June report says 85%. The service agreement says 92.4%.** Both count the same 85 on-time resolutions. The report includes all 100 closed tickets. The agreement excludes eight cancellations, leaving 92 eligible tickets. At a 90% target, that changes the decision.
 
 [Check the quarter](https://swonyu.github.io/sla-review/#quarter/2026-Q2) · [Test a rule](https://swonyu.github.io/sla-review/#policy/2026-05) · [Investigate July](https://swonyu.github.io/sla-review/verify.html#incident) · [Check a file](https://swonyu.github.io/sla-review/verify.html) · [90,000 rows, one missing ticket](integrations/postgresql/README.md#can-90000-rows-hide-a-missing-ticket) · [Build and test results](https://github.com/swonyu/sla-review/actions/workflows/verify.yml)
@@ -10,7 +12,7 @@
 
 ## Investigate the result
 
-The demo runs in your browser with fictional tickets and precomputed SQL results. No setup or sign-in. Use **العربية** or **EN** to switch languages. The report starts in dark mode. The sun or moon changes the theme. The report and file checker remember both choices when browser storage is available.
+The demo runs in your browser with precomputed SQL results. Use **العربية** or **EN** to switch languages. The report starts in dark mode. The sun or moon changes the theme. The report and file checker remember both choices when browser storage is available.
 
 1. Choose **8 cancelled tickets**. Open a ticket to see why it was excluded. Any count under the grid opens the matching records.
 2. In **Ticket log**, select **All** and search for `T-2606-001`. It closed at 21:00 UTC on May 31, midnight on June 1 in Riyadh. Exactly 60 minutes elapsed. It counts as on time in June. [SQL rules](src/server/database.ts#L34-L64)
@@ -74,7 +76,9 @@ The [verifier](scripts/verify.mjs) recalculates outcomes and totals. Both July e
 
 Two tickets opened together. One closed exactly an hour later. The second took one extra microsecond. A JavaScript date makes them look identical. The [database reader](src/server/database.ts) preserves that final digit, and the [independent checker](scripts/audit.mjs) calculates the deadline from the two timestamps. The second ticket needs a 61-minute limit to pass a whole-minute policy.
 
-After installing dependencies, run `node --import tsx --test tests/server/report-integrity.test.ts`. The [test](tests/server/report-integrity.test.ts) also drops the last three digits, reverses the order and changes the reported duration in separate replies. The client rejects all three.
+After installing dependencies, run `node --import tsx --test tests/server/report-integrity.test.ts`. The [test](tests/server/report-integrity.test.ts) also drops the last three digits, reverses the order and changes the reported duration in separate replies. The client rejects all three. [See the fix and its checks](https://github.com/swonyu/sla-review/pull/9).
+
+When two tickets close at exactly the same instant, PostgreSQL sorts their IDs by UTF-8 bytes. The client checks the same order so the report stays consistent across database locales. The test swaps the tied tickets and checks that the client rejects the reply.
 
 ## Run the full app
 

@@ -149,7 +149,7 @@ async function monthlyTickets(tx: Transaction, period: string) {
             (extract(epoch FROM closed_at) * 1000000)::bigint::text AS "closedAt",
             limit_minutes AS "limitMinutes", elapsed_minutes::float8 AS "elapsedMinutes", cancelled, outcome
      FROM outcomes WHERE ${closedInMonth}
-     ORDER BY closed_at, id`,
+     ORDER BY closed_at, id COLLATE "C"`,
     [period],
   );
   return rows.map((row) => ({

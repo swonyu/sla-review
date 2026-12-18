@@ -31,6 +31,7 @@ function validTickets({ summary, tickets }: Report) {
   if (!Array.isArray(tickets) || tickets.length !== summary.total) return false;
   const ids = new Set<string>();
   let lastClose: bigint | undefined;
+  let lastId = '';
   let onTime = 0;
   let cancelled = 0;
   for (const ticket of tickets) {
@@ -53,10 +54,12 @@ function validTickets({ summary, tickets }: Report) {
       closed === null ||
       closed < opened ||
       (lastClose !== undefined && closed < lastClose) ||
+      (closed === lastClose && !idBefore(lastId, ticket.id)) ||
       periodOf(Number(closed / 1000n) - (closed % 1000n < 0n ? 1 : 0)) !== summary.period
     )
       return false;
     lastClose = closed;
+    lastId = ticket.id;
     const timing = ticketTiming(opened, closed, ticket.limitMinutes, ticket.cancelled);
     // GraphQL Float is an approximation. Only the exact timestamps decide lateness.
     const expected = Number(closed - opened) / 60_000_000;
@@ -150,4 +153,15 @@ export function consistentReport(periods: Summary[], quarters: Quarter[], report
     ) &&
     validTickets(report)
   );
+}
+
+// PostgreSQL's C collation compares the bytes of UTF-8 ticket IDs.
+const utf8 = new TextEncoder();
+function idBefore(left: string, right: string) {
+  const a = utf8.encode(left);
+  const b = utf8.encode(right);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return a[i] < b[i];
+  }
+  return a.length < b.length;
 }

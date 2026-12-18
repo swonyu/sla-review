@@ -164,3 +164,35 @@ test('one extra microsecond survives SQL, GraphQL, the policy simulator and a fr
   };
   await assert.rejects(loadReport('2024-05'), /Report unavailable/);
 });
+
+test('the client checks ID order only when tickets close at the same microsecond', async (t) => {
+  const db = await openDatabase(undefined, { seed: false });
+  t.after(() => db.close());
+  // UTF-8 puts the private-use character before the emoji. UTF-16 compares them in reverse.
+  const tiedIds = ['T', 'T\uE000', 'T😀'];
+  await db.query(
+    `INSERT INTO tickets
+     SELECT id, '2026-05-02T00:00:00Z', '2026-05-02T01:00:00.123456Z', 120, false
+     FROM unnest($1::text[]) AS id`,
+    [tiedIds.toReversed()],
+  );
+  await db.exec(`INSERT INTO tickets VALUES
+    ('A', '2026-05-02T00:00:00Z', '2026-05-02T01:00:00.123457Z', 120, false)`);
+  let swapTiedRows = false;
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) => {
+    const { body, status } = await queryReports(db, JSON.parse(String(init.body)));
+    if (swapTiedRows) {
+      const { tickets } = (body as { data: Investigation }).data.report;
+      [tickets[1], tickets[2]] = [tickets[2], tickets[1]];
+    }
+    return Response.json(body, { status });
+  });
+
+  const { report } = await loadReport('2026-05');
+  assert.deepEqual(
+    report.tickets.map((ticket) => ticket.id),
+    [...tiedIds, 'A'],
+  );
+  swapTiedRows = true;
+  await assert.rejects(loadReport('2026-05'), /Report unavailable/);
+});
