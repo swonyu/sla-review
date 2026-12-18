@@ -98,7 +98,7 @@ export function SourceCheck() {
   const reads = useRef({ source: 0, evidence: 0 });
   const result = useMemo(() => compare(pair, omitted), [pair, omitted]);
   const region = useRef<HTMLDivElement>(null);
-  const focusResult = useRef(false);
+  const focusOrigin = useRef<Element | null>(null);
   const switchButton = useRef<HTMLButtonElement>(null);
   const moveToFiles = useRef(false);
   const firstPicker = useRef<HTMLButtonElement>(null);
@@ -109,8 +109,11 @@ export function SourceCheck() {
       moveToFiles.current = false;
       firstPicker.current?.focus();
     }
-    if (focusResult.current && result && region.current) {
-      focusResult.current = false;
+    if (focusOrigin.current && result && region.current) {
+      // A read can finish after the user has already moved to another control.
+      const origin = focusOrigin.current;
+      focusOrigin.current = null;
+      if (document.activeElement !== origin) return;
       region.current.focus({ preventScroll: true });
       region.current.scrollIntoView({
         block: region.current.offsetHeight > innerHeight ? 'start' : 'nearest',
@@ -123,16 +126,17 @@ export function SourceCheck() {
     reads.current.evidence++;
     setPair(useSample ? null : {});
     setOmitted(false);
-    focusResult.current = false;
+    focusOrigin.current = null;
     moveToFiles.current = !useSample;
     if (useSample) switchButton.current?.focus();
   }
 
   async function choose(side: Side, file: File) {
     const id = ++reads.current[side];
+    const origin = document.activeElement;
     function commit(input: Input) {
       if (id !== reads.current[side]) return;
-      focusResult.current = input.state !== 'reading';
+      focusOrigin.current = input.state === 'reading' ? null : origin;
       setPair((previous) => ({ ...previous, [side]: input }));
     }
     if (file.size > MAX_BYTES) return commit({ state: 'error', code: 'size' });
@@ -180,7 +184,7 @@ export function SourceCheck() {
               type="button"
               className="primary"
               onClick={() => {
-                focusResult.current = true;
+                focusOrigin.current = document.activeElement;
                 setOmitted(!omitted);
               }}
             >

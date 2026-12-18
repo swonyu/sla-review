@@ -25,22 +25,22 @@ async function expectOmission(result: Locator) {
 }
 
 // Pause a real read after its bytes arrive, so it finishes after the next user action.
-async function delayOmittedFile(page: Page) {
-  const gate = await page.evaluateHandle(() => {
+async function delayRead(page: Page, pick: () => Promise<void>, fail = false) {
+  const gate = await page.evaluateHandle((reject) => {
     const read = File.prototype.arrayBuffer;
     let resume: () => void;
     File.prototype.arrayBuffer = async function () {
-      if (this.name !== 'july-missing-midnight.json') return read.call(this);
       File.prototype.arrayBuffer = read;
       const bytes = await read.call(this);
       await new Promise<void>((resolve) => {
         resume = resolve;
       });
+      if (reject) throw new Error('Cannot read this file');
       return bytes;
     };
     return { ready: () => Boolean(resume), finish: () => resume() };
-  });
-  await page.locator('#evidence-file').setInputFiles(omitted);
+  }, fail);
+  await pick();
   await expect.poll(() => gate.evaluate((read) => read.ready())).toBe(true);
   return () =>
     gate.evaluate(async (read) => {
@@ -48,6 +48,10 @@ async function delayOmittedFile(page: Page) {
       // Give a stale result a chance to render before asserting the current state.
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     });
+}
+
+function delayOmittedFile(page: Page) {
+  return delayRead(page, () => page.locator('#evidence-file').setInputFiles(omitted));
 }
 
 eachBuild((_mode, base) => {
@@ -161,6 +165,48 @@ eachBuild((_mode, base) => {
       }
       await page.locator('#clear-pair').click();
     }
+  });
+
+  test('a pending comparison respects keyboard navigation between file pickers', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 620 });
+    await page.goto(base() + '/verify.html#source');
+    await page.locator('#language').click();
+    await page.locator('#choose-pair').press('Enter');
+    const result = page.locator('#source-result');
+    const original = page.locator('.pair-files button').first();
+    const evidence = page.locator('.pair-files button').last();
+    async function pick(file: string) {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.keyboard.press('Enter'),
+      ]);
+      await chooser.setFiles(file);
+    }
+    await expect(original).toBeFocused();
+    await pick(source);
+    await expect(page.locator('#source-status')).toHaveText('اختير الملف');
+    await page.keyboard.press('Tab');
+    await expect(evidence).toBeFocused();
+    await pick(complete);
+    await expect(result).toHaveAttribute('data-status', 'match');
+    await expect(result).toBeFocused();
+
+    await evidence.focus();
+    const finish = await delayRead(page, () => pick(omitted));
+    await page.keyboard.press('Shift+Tab');
+    await expect(original).toBeFocused();
+    await finish();
+    await expectOmission(result);
+    await expect(original).toBeFocused();
+
+    const fail = await delayRead(page, () => pick(source), true);
+    await page.keyboard.press('Tab');
+    await expect(evidence).toBeFocused();
+    await fail();
+    await expect(result).toHaveAttribute('data-problem', 'read');
+    await expect(evidence).toBeFocused();
   });
 
   test('an unfinished comparison never enters the example or a fresh comparison', async ({
