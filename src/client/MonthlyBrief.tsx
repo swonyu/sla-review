@@ -22,12 +22,12 @@ function SourceRows({ tickets, excluded }: { tickets: Ticket[]; excluded: boolea
       <caption>
         {excluded
           ? t('Excluded cancellations', 'التذاكر الملغاة المستثناة')
-          : t('Closest missed deadlines', 'أقل التذاكر تأخرًا')}
+          : t('Closest missed deadlines', 'أقل التذاكر تأخرا')}
       </caption>
       <thead>
         <tr>
           <th scope="col">{t('Ticket ID', 'رقم التذكرة')}</th>
-          <th scope="col">{t('Closed (Riyadh time)', 'الإغلاق بتوقيت الرياض')}</th>
+          <th scope="col">{t('Closed (Riyadh time)', 'وقت إقفال التذكرة (الرياض)')}</th>
           <th scope="col">{t('Elapsed', 'المدة')}</th>
           <th scope="col">{t('Limit', 'المهلة')}</th>
           {!excluded && <th scope="col">{t('Over by', 'مدة التأخر')}</th>}
@@ -96,11 +96,11 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
       </div>
       {meetsTarget === null ? (
         <div>
-          <h2>{t('No eligible tickets', 'لا توجد تذاكر مشمولة')}</h2>
+          <h2>{t('No eligible tickets', 'عدد التذاكر المشمولة صفر')}</h2>
           <p>
             {t(
               `All ${cancelled} tickets were cancelled. With no eligible tickets, there is no rate or target decision.`,
-              `أُلغيت التذاكر كلها وعددها ${cancelled}. لا توجد تذاكر مشمولة لحساب النسبة أو الحكم على تحقّق المستهدف.`,
+              `بلغ عدد تذاكر الشهر ${total} وكلها ملغاة، فتعذر حساب النسبة وتحديد ما إذا تحقق المستهدف.`,
             )}
           </p>
         </div>
@@ -115,7 +115,7 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
             )}
           </div>
           <div className={meetsTarget ? 'acknowledged' : 'flagged'}>
-            {t('Per SLA', 'حسب الاتفاقية')}
+            {t('Per SLA', 'حسب اتفاقية الخدمة')}
             <bdi dir="ltr">{adjustedPct?.toFixed(1)}%</bdi>
             {t(
               `${onTime} of ${eligible} eligible`,
@@ -124,13 +124,15 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
           </div>
           <div>
             <h2>
-              {ar && (meetsTarget ? 'تحقق المستهدف البالغ ' : 'لم يتحقق المستهدف البالغ ')}
+              {ar && (meetsTarget ? 'تحقق المستهدف ' : 'لم يتحقق المستهدف ')}
               <bdi dir="ltr">{targetPct}%</bdi>
               {!ar && (meetsTarget ? ' target met' : ' target missed')}
             </h2>
             <p>
               {t(`Needed ${needed} on time`, `المطلوب ضمن المهلة ${needed}`)}
-              {!meetsTarget && t(` · ${needed - onTime} short`, ` · النقص ${needed - onTime}`)}
+              {!meetsTarget && (
+                <span>{t(` · ${needed - onTime} short`, `النقص ${needed - onTime}`)}</span>
+              )}
             </p>
           </div>
         </div>
@@ -158,32 +160,32 @@ export function MonthlyBrief({ report: { summary, tickets } }: { report: Report 
           <p>
             {t(
               'One square per ticket, in order of closure.',
-              'كل مربع يمثّل تذكرة حسب ترتيب الإغلاق.',
+              'لكل تذكرة مربع، وترتيب المربعات حسب وقت إقفال التذاكر.',
             )}
           </p>
         )}
       </section>
       <SourceRows tickets={tickets} excluded={meetsTarget === null} />
       <section>
-        <h2>{t('Calculation rules', 'قواعد الاحتساب')}</h2>
+        <h2>{t('Calculation rules', 'طريقة الحساب')}</h2>
         <p>
           {t(
             'The closing date in Riyadh determines the month. ',
-            'يُحدّد تاريخ الإغلاق بتوقيت الرياض شهر التقرير. ',
+            'يتحدد شهر التقرير بتاريخ إقفال التذكرة بتوقيت الرياض. ',
           )}
           {meetsTarget === null
             ? t(
                 'The SLA excludes every cancellation, even when a ticket closes within its deadline.',
-                'تستثني الاتفاقية كل تذكرة ملغاة، حتى لو أُغلقت ضمن المهلة.',
+                'تستثني اتفاقية الخدمة كل تذكرة ملغاة حتى لو كان وقت إقفالها ضمن المهلة.',
               )
             : t(
                 'The report divides on-time resolutions by all closed tickets. The SLA excludes cancellations regardless of duration. Closing exactly at the deadline counts as on time. The target applies before rounding.',
-                'يقسم التقرير عدد التذاكر المحلولة ضمن المهلة على كل التذاكر المغلقة. تستثني الاتفاقية التذاكر الملغاة مهما كانت مدتها. يُعدّ الإغلاق عند انتهاء المهلة التزامًا بها. تُقارن النسبة بالمستهدف قبل التقريب.',
+                'يقسم التقرير عدد التذاكر المحلولة ضمن المهلة على كل التذاكر المغلقة. تستثني اتفاقية الخدمة التذاكر الملغاة مهما كانت مدتها. إقفال التذكرة عند انتهاء المهلة بالضبط يحسب ضمنها. تقارن النسبة بالمستهدف قبل التقريب.',
               )}
         </p>
       </section>
       <footer>
-        {t('Full evidence file', 'ملف الأدلة الكامل')}
+        {t('Full evidence file', 'ملف أدلة الشهر الكامل')}
         <bdi dir="ltr">sla-review-{period}.json</bdi>
       </footer>
     </article>

@@ -96,6 +96,21 @@ The [browser tests](../tests/browser) exercise English and Arabic, keyboard navi
 
 The separate **MongoDB to PostgreSQL (July replay)** job uses Node.js 26.15.1 and MongoDB 8.0.40. It checks the [query plan](../integrations/mongodb/README.md#read-the-query-plan) on synthetic data and compares the PGlite export with the [July report](../examples/july-report.json) byte for byte. A successful replay adds the document counts and SLA result to the run summary.
 
+### Check the printed text
+
+After `npm ci`, install Poppler (`poppler-utils` on Ubuntu) so `pdfinfo`, `pdffonts` and `pdftotext` are on your path. On macOS, install the Swift command line tools for the second read with PDFKit.
+
+```sh
+npx playwright install chromium
+npm run build
+npm run build:demo
+npm run test:pdf
+```
+
+The [PDF check](../tests/pdf/check.mjs) runs separately from `npm run check`. Chromium prints the three monthly briefs and all three July cutoffs in Arabic and English on A4 and Letter. It tests the local app in dark mode and the static demo in light mode. It disconnects after loading July to check offline printing. CI uses Poppler. On macOS, [PDFKit](../tests/pdf/read.swift) also reads the same files.
+
+April should say **عدد التذاكر المشمولة صفر** when copied. All eight tickets were cancelled, so the brief gives neither a rate nor a target decision. The check reads key phrases in the order returned by each reader, checks the IDs and rates, and requires one tagged page per file. It cannot check every viewer or printer.
+
 ### Optional database and performance checks
 
 - [PostgreSQL concurrency](../integrations/postgresql/README.md) requires a non-root Unix account, `initdb` and `pg_ctl`. It uses separate connections to a temporary server on a private Unix socket. Compare the split read at `READ COMMITTED` with the stable snapshot at `REPEATABLE READ`. The test then races eight writers for one revision.

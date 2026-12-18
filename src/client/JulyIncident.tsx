@@ -35,7 +35,7 @@ function Finding({ title, value }: { title: string; value: VerifiedSummary }) {
 }
 
 function Result({ trial }: { trial: CutoffResult }) {
-  const { t } = useCopy();
+  const { ar, t } = useCopy();
   const ok = trial.status === 'verified';
   return (
     <div id="trial" data-result={trial.status}>
@@ -55,32 +55,37 @@ function Result({ trial }: { trial: CutoffResult }) {
           {ok ? (
             t(
               'The start is included. The next month is excluded. Every field matches the source.',
-              'تشمل الفترة بداية يوليو وتستبعد بداية أغسطس. تطابقت جميع الحقول مع السجل الأصلي.',
+              'تشمل الفترة بداية يوليو وتستبعد بداية أغسطس. تطابقت جميع الحقول مع سجل المصدر.',
             )
           ) : trial.status === 'mixed' ? (
             <>
               {t('July lost ', 'غابت تذكرة يوليو ')}
-              <bdi>{trial.missing[0]}</bdi>
-              {t(' and gained ', ' وظهرت ')}
-              <bdi>{trial.extra[0]}</bdi>
-              {t(
-                ' from August. Counting rows alone hides the swap.',
-                ' من أغسطس. عدد التذاكر وحده لا يكشف الخطأ.',
-              )}
+              <bdi dir="ltr">{trial.missing[0]}</bdi>
+              {t(' and gained ', ' وحلت محلها تذكرة أغسطس ')}
+              <bdi dir="ltr">{trial.extra[0]}</bdi>
+              <span>
+                {t(
+                  ' from August. Counting rows alone hides the swap.',
+                  ' وبقي العدد نفسه رغم تبدل التذكرتين.',
+                )}
+              </span>
             </>
           ) : (
             t(
               'Excluding midnight drops the first ticket. The result matches the incomplete export.',
-              'البداية بعد منتصف الليل تستبعد أول تذكرة من يوليو. هذا يطابق النقص في الملف المصدّر.',
+              'البداية بعد منتصف الليل تستبعد أول تذكرة من يوليو. هذا يطابق النقص في ملف التصدير.',
             )
           )}
         </p>
         <strong>
-          {t(`${trial.total} rows`, `عدد السجلات ${trial.total}`)} ·{' '}
+          {t(`${trial.total} rows · `, `عدد الصفوف ${trial.total} · `)}
           {trial.summary ? (
-            <bdi dir="ltr">{fraction(trial.summary)}</bdi>
+            <bdi dir="ltr">
+              {ar && 'SLA '}
+              {fraction(trial.summary)}
+            </bdi>
           ) : (
-            t('No valid rate', 'لا يمكن حساب النسبة')
+            <span>{t('No valid rate', 'تعذر حساب النسبة')}</span>
           )}
         </strong>
       </div>
@@ -120,7 +125,7 @@ export function JulyIncident() {
           </em>
           {t(' target?', ' في يوليو؟')}
         </h1>
-        <p>{t('Sample incident · July 2026', 'بلاغ تجريبي · يوليو 2026')}</p>
+        <p>{t('Sample incident · July 2026', 'حالة تجريبية · يوليو 2026')}</p>
       </div>
       <div className="proof-sheet">
         <section
@@ -128,11 +133,11 @@ export function JulyIncident() {
           aria-label={t('Original findings', 'نتيجة المطابقة الأولية')}
         >
           <div className="case-findings">
-            <Finding title={t('Export', 'الملف المصدّر')} value={original.evidence} />
-            <Finding title={t('Source', 'السجل الأصلي')} value={original.source} />
+            <Finding title={t('Export', 'ملف التصدير')} value={original.evidence} />
+            <Finding title={t('Source', 'سجل المصدر')} value={original.source} />
           </div>
           <div className="case-gap">
-            <h2>{t('A ticket closed at midnight', 'تذكرة أُغلقت عند منتصف الليل')}</h2>
+            <h2>{t('A ticket closed at midnight', 'إقفال التذكرة عند منتصف الليل')}</h2>
             <time dateTime={closedAt}>
               <span>
                 {dayUtc(closedAt)} · <bdi dir="ltr">{closedAt.slice(11, 16)} UTC</bdi>
@@ -147,7 +152,7 @@ export function JulyIncident() {
             <p>
               {t(
                 'The export left out this on-time ticket. Both rates exclude one cancellation.',
-                'لم يشمل الملف تذكرة أُغلقت ضمن المهلة. تُستبعد تذكرة ملغاة واحدة من الحسابين.',
+                'غابت عن الملف تذكرة كان وقت إقفالها ضمن المهلة. يستثني الحسابان تذكرة ملغاة واحدة.',
               )}
             </p>
             <button
@@ -166,7 +171,7 @@ export function JulyIncident() {
         </section>
         <section className="case-trial" aria-labelledby="trial-title">
           <fieldset>
-            <legend id="trial-title">{t('Test the July cutoff', 'جرّب حدود شهر يوليو')}</legend>
+            <legend id="trial-title">{t('Test the July cutoff', 'اختبر حدود شهر يوليو')}</legend>
             {(['after', 'utc', 'riyadh'] as const).map((mode: Cutoff) => (
               <label key={mode} className="choice">
                 <input
@@ -185,11 +190,11 @@ export function JulyIncident() {
         </section>
         <section className="case-handover" aria-labelledby="handover">
           <div>
-            <h2 id="handover">{t('Hold the original export', 'أوقف نشر الملف الأصلي')}</h2>
+            <h2 id="handover">{t('Hold the original export', 'أوقف نشر ملف التصدير الناقص')}</h2>
             <p>
               {t(
                 'The files can’t prove which query ran. Ask Reporting to verify both month boundaries and compare the new file with the source before release.',
-                'لا يكشف الملفان وحدهما سبب النقص. قبل النشر، على فريق التقارير مراجعة بداية الفترة ونهايتها ومطابقة الملف البديل مع السجل الأصلي.',
+                'يتعذر تحديد سبب النقص من الملفين وحدهما. قبل النشر، على فريق التقارير مراجعة بداية الفترة ونهايتها ومطابقة الملف البديل مع سجل المصدر.',
               )}
             </p>
           </div>

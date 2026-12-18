@@ -77,6 +77,12 @@
     font-weight: 680;
     line-height: 1.25;
   }
+  .brief-rates h2:lang(ar) bdi {
+    display: table;
+  }
+  .brief-rates p:lang(ar) span {
+    display: block;
+  }
   .brief-rates > :last-child {
     border-inline-start: 1pt solid var(--stroke);
     padding-inline-start: 6mm;

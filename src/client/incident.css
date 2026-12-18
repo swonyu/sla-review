@@ -241,6 +241,29 @@
     padding-block: 6mm;
     break-inside: avoid;
   }
+  .incident h1:lang(ar),
+  .case-gap time:lang(ar) > :first-child {
+    display: flex;
+    gap: 0.3em;
+  }
+  #trial strong:lang(ar) {
+    display: flex;
+    gap: 0.4em;
+  }
+  .case-evidence:lang(ar) {
+    grid-template-columns: 46fr 54fr;
+  }
+  .case-finding p:lang(ar) {
+    font-size: 10pt;
+  }
+  #trial[data-result='mixed'] p:lang(ar) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 3mm;
+  }
+  #trial[data-result='mixed'] p:lang(ar) span {
+    grid-column: 1 / -1;
+  }
   .case-gap button {
     pointer-events: none;
     min-height: 0;

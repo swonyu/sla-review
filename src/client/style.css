@@ -1390,3 +1390,13 @@ h1 em {
     clip-path: none;
   }
 }
+
+/* Keep whole words and IDs together in PDFs when copying text from Chromium. */
+@media print {
+  :is(.monthly-brief, .incident) {
+    font-family:
+      'Space Grotesk Print', 'Alexandria Print', 'Space Grotesk Variable', 'Alexandria Variable',
+      sans-serif;
+    font-variant-ligatures: no-common-ligatures;
+  }
+}

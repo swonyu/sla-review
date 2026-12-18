@@ -43,7 +43,7 @@ The demo keeps the latest 20 reviews per month in this browser. The local servic
 
 ## Print the month
 
-Choose **Print** beside **Export evidence** and select your browser’s PDF option. The [brief](src/client/MonthlyBrief.tsx) shows the original result and the closest missed deadlines in Riyadh time. April lists the cancellations. The white printout omits searches, simulated rules and review notes.
+Choose **Print** beside **Export evidence** and select your browser’s PDF option. The [brief](src/client/MonthlyBrief.tsx) shows the original result and the closest missed deadlines in Riyadh time. April lists the cancellations. The white printout omits searches, simulated rules and review notes. [Check the text copied from a PDF](docs/development.md#check-the-printed-text).
 
 ## What if the report leaves out a ticket?
 

@@ -55,7 +55,10 @@ eachBuild((_mode, base) => {
     await expect(page.getByRole('button', { name: 'طباعة ملخّص الشهر' })).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     await expect(brief).toHaveCSS('direction', 'rtl');
-    await expect(brief).toContainText('لا توجد تذاكر مشمولة');
+    await expect(brief.locator('h2').first()).toHaveText('عدد التذاكر المشمولة صفر');
+    await expect(brief).toContainText('بلغ عدد تذاكر الشهر 8 وكلها ملغاة');
+    await expect(brief).toContainText('فتعذر حساب النسبة وتحديد ما إذا تحقق المستهدف');
+    await expect(brief.locator('tbody tr')).toHaveCount(8);
     await expect(brief).toContainText('sla-review-2026-04.json');
     await expect(brief).not.toContainText('%');
   });

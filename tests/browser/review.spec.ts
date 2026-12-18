@@ -23,6 +23,8 @@ eachBuild((mode, base) => {
     const bundled = [
       '@fontsource-variable/space-grotesk',
       '@fontsource-variable/alexandria',
+      '@fontsource/space-grotesk',
+      '@fontsource/alexandria',
       'lucide-react',
       'react',
       'react-dom',

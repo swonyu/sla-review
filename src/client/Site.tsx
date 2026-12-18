@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { Globe2, Moon, Sun } from 'lucide-react';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/alexandria';
+import './printFonts';
 import './theme.css';
 import './style.css';
 import './dashboard.css';

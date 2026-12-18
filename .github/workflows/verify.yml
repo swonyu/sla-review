@@ -58,6 +58,14 @@ jobs:
       - name: Test the app and static demo in Chromium
         run: npm run test:browser -- --project=chromium
 
+      - name: Check copied Arabic text in Chromium PDFs
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          npm run test:pdf
+
   mongodb:
     name: MongoDB to PostgreSQL (July replay)
     runs-on: ubuntu-24.04
